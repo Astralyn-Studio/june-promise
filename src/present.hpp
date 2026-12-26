@@ -36,7 +36,40 @@ struct Presenter {
   if(rc){if(tex)glDeleteTextures(1,&tex);wglMakeCurrent(nullptr,nullptr);wglDeleteContext(rc);}
   rc=nullptr;driver="GDI";
  }
- void close(){dropGL();if(dc)ReleaseDC(window,dc);dc=nullptr;}
+ GLuint panel=0;int pw=0,ph=0;
+ void releasePanel(){
+  if(rc&&panel)glDeleteTextures(1,&panel);
+  panel=0;pw=ph=0;
+ }
+ void composite(const uint32_t* data,int a,int b,int w,int h){
+  auto v=june::fit(w,h);
+  if(rc){
+   if(!panel)glGenTextures(1,&panel);
+   glBindTexture(GL_TEXTURE_2D,panel);
+   if(a!=pw||b!=ph){
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,0x812F);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,0x812F);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,a,b,0,0x80E1,GL_UNSIGNED_BYTE,nullptr);
+    pw=a;ph=b;
+   }
+   glClear(GL_COLOR_BUFFER_BIT);glViewport(v.x,h-v.h-v.y,v.w,v.h);
+   glTexSubImage2D(GL_TEXTURE_2D,0,0,0,a,b,0x80E1,GL_UNSIGNED_BYTE,data);
+   glBegin(GL_QUADS);
+   glTexCoord2f(0,0);glVertex2f(-1,1);glTexCoord2f(1,0);glVertex2f(1,1);
+   glTexCoord2f(1,1);glVertex2f(1,-1);glTexCoord2f(0,1);glVertex2f(-1,-1);
+   glEnd();glBindTexture(GL_TEXTURE_2D,tex);
+   if(glGetError()==GL_NO_ERROR&&SwapBuffers(dc))return;
+   releasePanel();dropGL();
+  }
+  PatBlt(dc,0,0,w,v.y,BLACKNESS);PatBlt(dc,0,v.y+v.h,w,h-v.y-v.h,BLACKNESS);
+  PatBlt(dc,0,v.y,v.x,v.h,BLACKNESS);PatBlt(dc,v.x+v.w,v.y,w-v.x-v.w,v.h,BLACKNESS);
+  bitmap.bmiHeader.biWidth=a;bitmap.bmiHeader.biHeight=-b;
+  if(a==v.w&&b==v.h)SetDIBitsToDevice(dc,v.x,v.y,a,b,0,0,0,b,data,&bitmap,DIB_RGB_COLORS);
+  else StretchDIBits(dc,v.x,v.y,v.w,v.h,0,0,a,b,data,&bitmap,DIB_RGB_COLORS,SRCCOPY);
+ }
+ void close(){releasePanel();dropGL();if(dc)ReleaseDC(window,dc);dc=nullptr;}
  void present(const june::Bytes& data,int w,int h,bool force){
   if(!dc||!w||!h)return;
   auto v=june::fit(w,h);
