@@ -13,6 +13,7 @@ const title={time:'时间与光影',board:'中考倒计时',room:'教室环境'}
 const scene=document.getElementById('scene');
 scene.className=style+' '+theme+' '+type;
 scene.style.setProperty('--progress',fraction+'%');
+for(const event of ['rise','set','dawn','dusk'])scene.style.setProperty('--'+event,100*sun[event]/1440+'%');
 const nav=[
  ['calendar','中考倒计时','倒计时','board'],['sun','时间与光影','光影','time'],
  ['wind','教室环境','环境','room'],['display','显示与性能','显示'],
@@ -47,21 +48,22 @@ function timeline(){
 }
 function chart(width,horizon,scale,left,right){
  const portion=t=>left+t/1440*(width-left-right);
- const projected=alt=>horizon-scale*(alt+.833);
+ // Orthographic vertical component, with the P2 apparent sunrise as zero.
+ const projected=alt=>horizon-scale*82*(Math.sin(alt*Math.PI/180)+Math.sin(.833*Math.PI/180));
  const points=sun.points.map(([alt],i)=>[portion(i),projected(alt)]);
  const path=points.filter((p,i)=>i%3===0).map(p=>p.map(n=>n.toFixed(1)).join(',')).join(' ');
  const x=portion(mins),y=projected(height);
- const halo=height>-.833||Math.abs(height)<2;
- return `<svg viewBox="0 0 ${width} ${horizon+47}" class="arc">
+ const halo=height>=-.833;
+ return `<svg viewBox="0 0 ${width} ${horizon+Math.ceil(scale*52)}" class="arc">
  <defs><linearGradient id="shine" x2="0" y2="1"><stop stop-color="#fff7a1" stop-opacity=".37"/><stop stop-color="#ffc26c" offset="1" stop-opacity="0"/></linearGradient>
  <filter id="blur" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="6"/></filter></defs>
  <path d="M${left} ${horizon}H${width-right}" opacity=".65" stroke="white" stroke-width="1" stroke-dasharray="4 5"/>
  <polygon points="${path}" fill="url(#shine)" opacity=".69"/>
  <polyline points="${path}" fill="none" stroke="#fff" opacity=".95" stroke-width="1.8" stroke-dasharray="4 5" stroke-linecap="round"/>
- <polyline points="${points.slice(0,mins+1).filter((p,i)=>i%2===0).map(p=>p.join(',')).join(' ')}" fill="none" stroke="#ffecab" stroke-width="2.2"/>
+ <polyline points="${points.slice(Math.ceil(sun.rise),Math.min(mins,Math.floor(sun.set))+1).filter((p,i,a)=>i%2===0||i===a.length-1).map(p=>p.join(',')).join(' ')}" fill="none" stroke="#fff1ba" stroke-width="2.55"/>
  ${[sun.rise,sun.set].map(t=>`<circle cx="${portion(t)}" cy="${horizon}" r="4.2" fill="#fff4c2" stroke="#fff" stroke-width="2"/>`).join('')}
- <path d="M${x} ${y}V${horizon+46}" stroke="white" stroke-dasharray="2 3" opacity=".7"/>
- <g transform="translate(${x} ${y})"><circle r="16" fill="${halo?'#ffd047':'#9edaff'}" filter="url(#blur)"/>
+ <path d="M${x} ${y}V${horizon+Math.ceil(scale*48)}" stroke="white" stroke-dasharray="2 3" opacity=".7"/>
+ <g transform="translate(${x} ${y}) scale(${halo?1:.77})"><circle r="16" fill="${halo?'#ffd047':'#9edaff'}" filter="url(#blur)"/>
  <circle r="15.5" stroke="white" opacity=".65" fill="none"/><circle r="9.6" fill="${halo?'#ffe075':'#c2faff'}" stroke="white" stroke-width="2.8"/></g></svg>`;
 }
 function foot(){
@@ -73,7 +75,7 @@ function pageHeading(suffix){
 function aTime(){
  return `${pageHeading(mode)}
  <div class="panorama">${sky}<div class="timeread"><div>${icon('pin',17)}上海 · 夏至</div><strong>${clock(mins)}</strong></div>
- ${chart(770,148,1.24,31,31)}${timeline()}</div>
+ ${chart(770,138,1.20,31,31)}${timeline()}</div>
  ${metrics([0,1,2,3,4])}
  <div class="daterow"><label>试映日期</label>${date}<div class="chips">${chips}</div></div>
  ${foot()}`;
@@ -95,7 +97,7 @@ function chime(){
  <circle cx="55" cy="164" r="2.7" fill="#995246"/></svg>`;
 }
 function bTime(){
- return `<div class="archSide"><div class="arch">${sky}${chart(392,267,2.16,0,0)}
+ return `<div class="archSide"><div class="arch">${sky}${chart(392,258,1.94,0,0)}
  <div class="archText"><div>${icon('pin',18)}上海</div><strong>${clock(mins)}</strong><span>2027 年 6 月 21 日　夏至</span></div>
  </div>${chime()}</div>
  <div class="bRight">${pageHeading(mode)}
@@ -184,16 +186,16 @@ function compass(){
    const a=i*5;
    return `<path d="M${endpoint(a,145)}L${endpoint(a,i%6?139:131)}" stroke="currentColor" opacity=".5" stroke-width="${i%6?1:2}"/>`;
  }).join('');
- const [sunx,suny]=endpoint(azimuth,100);
+ const [sunx,suny]=endpoint(azimuth,89);
  return `<div class="compass"><svg viewBox="0 0 320 320">
  <circle cx="160" cy="160" r="151" stroke="currentColor" opacity=".25" fill="none"/>${ticks}
- <circle cx="160" cy="160" r="99" stroke="currentColor" opacity=".4" fill="none" stroke-dasharray="1 4"/>
- <path d="M160 160L96 235A99 99 0 0 0 224 235Z" fill="var(--accent)" opacity=".15"/>
- <path d="M160 160V259" stroke="var(--accent)" stroke-width="3"/>
+ <circle cx="160" cy="160" r="89" stroke="currentColor" opacity=".4" fill="none" stroke-dasharray="1 4"/>
+ <path d="M160 160L103 228A89 89 0 0 0 217 228Z" fill="var(--bearing)" opacity=".17"/>
+ <path d="M160 160V249" stroke="var(--bearing)" stroke-width="3"/>
  <path d="M160 160L${sunx} ${suny}" stroke="#ec9b37" stroke-dasharray="4 4" stroke-width="1.8"/>
- ${['北','东','南','西'].map((t,i)=>`<text x="${endpoint(i*90,118)[0]}" y="${endpoint(i*90,118)[1]+6}" font-size="17" fill="currentColor" text-anchor="middle">${t}</text>`).join('')}
+ ${['北','东','南','西'].map((t,i)=>`<text x="${endpoint(i*90,114)[0]}" y="${endpoint(i*90,114)[1]+6}" font-size="17" fill="currentColor" text-anchor="middle">${t}</text>`).join('')}
  <circle cx="${sunx}" cy="${suny}" r="9" fill="#ffbb50" stroke="white" stroke-width="2.3"/>
- <circle cx="160" cy="259" r="9" fill="var(--accent)" stroke="white" stroke-width="2.3"/>
+ <circle cx="160" cy="249" r="9" fill="var(--bearing)" stroke="white" stroke-width="2.3"/>
  <circle cx="160" cy="160" r="43" fill="var(--chip)" stroke="var(--edge)"/>
  <text x="160" y="168" text-anchor="middle" font-size="23" font-weight="500" fill="currentColor">180°</text></svg></div>`;
 }
@@ -208,7 +210,7 @@ function room(){
  <div class="formFoot"><span>拖动罗盘上的方向点，预览入射光变化</span><div class="reset">恢复默认</div><div class="button">保存设置</div></div>`;
 }
 function menu(){
- const rows=[['calendar','中考倒计时','S'],['sun','时间与光影','T'],['compass','天文数据','F7'],['home','恢复上海实时','R'],['pause','暂停动画','空格'],['expand','切换全屏','F11'],['sliders','常规设置',''],['exit','退出','Alt F4']];
+ const rows=[['calendar','中考倒计时','S'],['sun','时间与光影','T'],['compass','天文数据','F7'],['home','恢复上海实时','R'],['pause','暂停动画','空格'],['expand','切换全屏','F11'],['sliders','常规设置',''],['exit','退出','Alt + F4']];
  return `<div class="menu glass">${mark}${rows.map(([g,name,key],i)=>`${[0,4,7].includes(i)?'<hr>':''}<div class="menuItem ${i===1?'on':''}">${icon(g,18)}${name}<small>${key}</small></div>`).join('')}</div>`;
 }
 function mount(){
