@@ -16,7 +16,7 @@ using namespace june;
 using std::wstring;
 extern "C" const uint8_t artwork[], artwork_end[];
 constexpr wchar_t title[]=L"六月之约";
-constexpr wchar_t className[]=L"JunePromiseP2";
+constexpr wchar_t className[]=L"JunePromiseWindbell";
 double now(){
  static double scale=[](){LARGE_INTEGER f;QueryPerformanceFrequency(&f);return 1./f.QuadPart;}();
  LARGE_INTEGER q;QueryPerformanceCounter(&q);return q.QuadPart*scale;
@@ -26,14 +26,14 @@ double cpu(){
  auto t=[](FILETIME f){return ((uint64_t(f.dwHighDateTime)<<32)+f.dwLowDateTime)*1e-7;};
  return t(k)+t(u);
 }
-static INT_PTR CALLBACK noteProc(HWND d,UINT m,WPARAM w,LPARAM l){
- if(m==WM_INITDIALOG){SetDlgItemTextW(d,302,(const wchar_t*)l);return TRUE;}
- if(m==WM_COMMAND&&(LOWORD(w)==IDCANCEL||LOWORD(w)==IDOK)){EndDialog(d,0);return TRUE;}
- return FALSE;
-}
-void note(HWND h,const wchar_t* text){
- DialogBoxParamW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(102),h,noteProc,(LPARAM)text);
-}
+#include "glass.hpp"
+bool overlay(double t,double utc);
+bool panelActive();
+void notifyUser(bool ok);
+void teardownUI();
+struct Preferences {
+ int theme=0,motion=1,rate=30,glass=1,fade=1,contrast=0,examTime=-1,startFull=0;
+};
 struct Stats{
  bool active=false;double start=0,previous=0,c0=0,limit=0;
  size_t peak=0,priv=0;
@@ -69,7 +69,7 @@ struct App{
  std::unique_ptr<Film> film;
  Chalk ink,old;Bytes picture;
  int shown=-1,w=0,h=0;
- Options opt;
+ Options opt; Preferences pref;
  wstring directory,config;
  WINDOWPLACEMENT placement{sizeof(WINDOWPLACEMENT),0,0,{},{},{}};
  bool full=false,paused=false,dirty=true,autoTest=false,quit=false;
@@ -83,19 +83,6 @@ struct App{
   if(!previewDate)return double(std::time(nullptr));
   double h=fixedHour>=0?fixedHour:sun::cycle(4+(t-previewStart)*.2,24.);
   return double(dateSerial(previewDate))*86400.-28800.+3600.*h;
- }
- void describe(){
-  double u=instant(paused?stopTime:now());auto s=sun::position(u);sun::Day day(u);
-  auto fmt=[&](double t){
-   int n=int((t-day.begin)/60+.5);wchar_t buf[16];
-   swprintf(buf,16,L"%02d:%02d",n/60,n%60);return wstring(buf);
-  };
-  time_t cn=time_t(u)+28800;tm local{};gmtime_s(&local,&cn);
-  wchar_t b[512];
-  swprintf(b,512,L"上海  %04d-%02d-%02d   %02d:%02d    %ls\n太阳高度 %.1f°     方位 %.1f°     窗向 %d°\n日出 %ls     中天 %ls     日落 %ls\n民用晨昏   %ls  /  %ls\n航海晨昏   %ls  /  %ls\n天文晨昏   %ls  /  %ls",
-   local.tm_year+1900,local.tm_mon+1,local.tm_mday,local.tm_hour,local.tm_min,previewDate?L"试映":L"实时",s.alt,s.az,bearing,
-   fmt(day.rise).c_str(),fmt(day.transit).c_str(),fmt(day.set).c_str(),fmt(day.dawn).c_str(),fmt(day.dusk).c_str(),fmt(day.nauticalAM).c_str(),fmt(day.nauticalPM).c_str(),fmt(day.astroAM).c_str(),fmt(day.astroPM).c_str());
-  note(win,b);
  }
  void switchScene(int date,double hour=-1){
   previewStart=paused?stopTime:now();previewDate=date;fixedHour=hour;
@@ -111,23 +98,29 @@ struct App{
   if(SHGetFolderPathW(nullptr,CSIDL_LOCAL_APPDATA|CSIDL_FLAG_CREATE,nullptr,SHGFP_TYPE_CURRENT,buffer)!=S_OK)return;
   directory=wstring(buffer)+L"\\JunePromise";
   wstring previous=directory+L"\\settings.ini";
-  directory+=L"-SolarP2";
+  auto p2=directory+L"-SolarP2\\settings.ini";
+  if(GetFileAttributesW(p2.c_str())!=INVALID_FILE_ATTRIBUTES)previous=p2;
+  directory+=L"-Windbell";
   CreateDirectoryW(directory.c_str(),nullptr);
   config=directory+L"\\settings.ini";
   wstring use=GetFileAttributesW(config.c_str())==INVALID_FILE_ATTRIBUTES?previous:config;
-  bearing=std::clamp(int(GetPrivateProfileIntW(L"solar",L"bearing",180,config.c_str())),0,359);
-  lamps=std::clamp(int(GetPrivateProfileIntW(L"solar",L"lamps",0,config.c_str())),0,2);
+  bearing=std::clamp(int(GetPrivateProfileIntW(L"solar",L"bearing",180,use.c_str())),0,359);
+  lamps=std::clamp(int(GetPrivateProfileIntW(L"solar",L"lamps",0,use.c_str())),0,2);
   auto get=[&](const wchar_t* key,int def){return int(GetPrivateProfileIntW(L"board",key,def,use.c_str()));};
   opt.target=get(L"date",0);if(dateSerial(opt.target)<0)opt.target=0;
   opt.scale=std::clamp(get(L"scale",100),84,103);opt.dx=std::clamp(get(L"x",0),-22,22);
   opt.dy=std::clamp(get(L"y",0),-6,6);opt.visible=get(L"visible",1)!=0;
+  auto ui=[&](const wchar_t*k,int d,int lo=0,int hi=1){return std::clamp(int(GetPrivateProfileIntW(L"wind",k,d,use.c_str())),lo,hi);};
+  pref={ui(L"theme",0,0,2),ui(L"motion",1),ui(L"rate",30,15,30),ui(L"glass",1),ui(L"fade",1),ui(L"contrast",0),ui(L"examTime",-1,-1,1439),ui(L"startFull",0)};
+  if(pref.rate!=15&&pref.rate!=24)pref.rate=30;
  }
  bool save(Options o){
   if(config.empty())return false;
   auto tmp=config+L".tmp";FILE* f=_wfopen(tmp.c_str(),L"wb");if(!f)return false;
   int n=fprintf(f,"[board]\r\ndate=%d\r\nscale=%d\r\nx=%d\r\ny=%d\r\nvisible=%d\r\n",o.target,o.scale,o.dx,o.dy,o.visible);
   int env=fprintf(f,"[solar]\r\nbearing=%d\r\nlamps=%d\r\n",bearing,lamps);
-  if(fclose(f)||n<=0||env<=0)return false;
+  int extra=fprintf(f,"[wind]\r\ntheme=%d\r\nmotion=%d\r\nrate=%d\r\nglass=%d\r\nfade=%d\r\ncontrast=%d\r\nexamTime=%d\r\nstartFull=%d\r\n",pref.theme,pref.motion,pref.rate,pref.glass,pref.fade,pref.contrast,pref.examTime,pref.startFull);
+  if(fclose(f)||n<=0||env<=0||extra<=0)return false;
   CopyFileW(config.c_str(),(config+L".bak").c_str(),FALSE);
   return MoveFileExW(tmp.c_str(),config.c_str(),MOVEFILE_WRITE_THROUGH|MOVEFILE_REPLACE_EXISTING);
  }
@@ -146,7 +139,7 @@ struct App{
  void calendar(bool force=false){
   int n=days(opt.target,std::time(nullptr));if(n<0)n=128;
   if(n!=shown||force){
-   old=std::move(ink);ink.build(*film,n,opt);transition=shown<0?-5:now();shown=n;dirty=true;caption();
+   old=std::move(ink);ink.build(*film,n,opt);transition=shown<0||!pref.fade||!pref.motion||force?-5:now();shown=n;dirty=true;caption();
   }
  }
  void bounds(){
@@ -175,23 +168,25 @@ struct App{
   double begin=now();
   long long step=(long long)(std::max(0.,(paused?stopTime:t)-epoch)*film->hz);
   int skipped=tick<0?0:int(std::max(0LL,step-tick-1));tick=step;
-  auto sky=scene->render(*film,picture,instant(paused?stopTime:t),bearing,lamps,int(tick%film->frames));
+  double utc=instant(paused?stopTime:t);
+  auto sky=scene->render(*film,picture,utc,bearing,lamps,int(tick%film->frames));
   float opacity=.79f+.21f*sky.light+.11f*sky.lamp;
   float a=std::clamp(float((t-transition)/.8),0.f,1.f);
   a=a*a*(3-2*a);
   if(a<1)old.draw(picture,(1-a)*opacity);
   ink.draw(picture,a*opacity);
-  display.present(picture,w,h,dirty);dirty=false;
+  if(!overlay(t,utc))display.present(picture,w,h,dirty);
+  dirty=false;lastDraw=t;
   double end=now();stats.frame(end,end-begin,skipped);
   if(stats.ready()){
    wstring report=autoTest?L"metrics.csv":directory+L"\\metrics.csv";
    bool ok=stats.write(report,display,w,h,dpi(),full);
    if(autoTest){quit=true;exitCode=ok?0:4;return;}
    caption();
-   note(win,ok?(L"采样已保存到\n"+report).c_str():L"无法保存报告。");
+   notifyUser(ok);
   }
  }
- int exitCode=0;
+ int exitCode=0; double lastDraw=-1;
  void run(){
   epoch=now();if(paused)stopTime=epoch;
   while(!quit){
@@ -204,108 +199,21 @@ struct App{
    double t=now();
    if(t-lastCalendar>=1){lastCalendar=t;calendar();}
    bool visible=!IsIconic(win)&&w&&h;
-   double next=epoch+double(tick+1)/film->hz;
+   double next=pref.rate==30&&!paused?epoch+double(tick+1)/film->hz:lastDraw+1./pref.rate;
+   bool motion=panelActive();
+   if(motion&&paused)next=lastDraw+1./pref.rate;
    bool blend=t-transition<.84;
-   if(visible&&(dirty||(!paused&&t>=next)||(paused&&blend))){
+   if(visible&&(dirty||((!paused||motion)&&t>=next)||(paused&&blend))){
     render(t);if(paused&&blend)MsgWaitForMultipleObjects(0,nullptr,FALSE,32,QS_ALLINPUT);
    }else{
-    DWORD delay=(!visible||paused)?400:DWORD(std::clamp(std::ceil((next-t)*1000),1.,40.));
+    DWORD delay=(!visible||(paused&&!motion))?350:DWORD(std::clamp(std::ceil((next-t)*1000),1.,40.));
     MsgWaitForMultipleObjects(0,nullptr,FALSE,delay,QS_ALLINPUT);
    }
   }
  }
 } app;
-static INT_PTR CALLBACK settings(HWND d,UINT m,WPARAM a,LPARAM){
- auto fill=[&](Options o){
-  wchar_t date[24]={};if(o.target)swprintf(date,24,L"%04d-%02d-%02d",o.target/10000,o.target/100%100,o.target%100);
-  SetDlgItemTextW(d,201,date);SetDlgItemInt(d,202,o.scale,TRUE);SetDlgItemInt(d,203,o.dx,TRUE);SetDlgItemInt(d,204,o.dy,TRUE);
-  CheckDlgButton(d,206,o.visible?BST_CHECKED:BST_UNCHECKED);
- };
- if(m==WM_INITDIALOG){fill(app.opt);return TRUE;}
- if(m==WM_COMMAND){
-  int cmd=LOWORD(a);
-  if(cmd==IDCANCEL){EndDialog(d,0);return TRUE;}
-  if(cmd==205){fill({});return TRUE;}
-  if(cmd==IDOK){
-   Options o;wchar_t input[64];GetDlgItemTextW(d,201,input,64);
-   int y=0,mo=0,day=0;
-   if(input[0]){
-    if(wcslen(input)!=10||!std::all_of(input,input+10,[](wchar_t x){return (x>=48&&x<=57)||x==45;})||std::count(input,input+10,L'-')!=2||input[4]!=L'-'||input[7]!=L'-'||swscanf(input,L"%4d-%2d-%2d",&y,&mo,&day)!=3||
-     serial(y,mo,day)<0||wcsspn(input,L"0123456789-")!=10){
-     note(d,L"请填写有效日期，例如 YYYY-MM-DD，或留空。");return TRUE;
-    }
-    o.target=y*10000+mo*100+day;
-   }
-   BOOL v1,v2,v3;o.scale=GetDlgItemInt(d,202,&v1,TRUE);o.dx=GetDlgItemInt(d,203,&v2,TRUE);o.dy=GetDlgItemInt(d,204,&v3,TRUE);
-   if(!v1||!v2||!v3||o.scale<84||o.scale>103||o.dx< -22||o.dx>22||o.dy< -6||o.dy>6){
-    note(d,L"请在标注范围内输入整数。");return TRUE;
-   }
-   o.visible=IsDlgButtonChecked(d,206)==BST_CHECKED;
-   if(!app.save(o)){note(d,L"无法在本地用户目录保存设置。");return TRUE;}
-   app.opt=o;app.calendar(true);EndDialog(d,1);return TRUE;
-  }
- }
- return FALSE;
-}
-static INT_PTR CALLBACK skyDialog(HWND d,UINT m,WPARAM a,LPARAM){
- if(m==WM_INITDIALOG){
-  SetDlgItemInt(d,501,app.bearing,FALSE);
-  CheckRadioButton(d,502,504,502+app.lamps);
-  int mode=!app.previewDate?0:(app.previewDate==20270101?1:(app.previewDate==20270321?2:3));
-  CheckRadioButton(d,510,513,510+mode);
-  return TRUE;
- }
- if(m==WM_COMMAND){
-  if(LOWORD(a)==IDCANCEL){EndDialog(d,0);return TRUE;}
-  if(LOWORD(a)==IDOK){
-   BOOL valid;unsigned n=GetDlgItemInt(d,501,&valid,FALSE);
-   if(!valid||n>=360){note(d,L"请填写 0 到 359 之间的窗户方位角。");return TRUE;}
-   int old=app.bearing,oldLamp=app.lamps;app.bearing=n;
-   for(int i=0;i<3;i++)if(IsDlgButtonChecked(d,502+i))app.lamps=i;
-   if(!app.save(app.opt)){app.bearing=old;app.lamps=oldLamp;note(d,L"保存失败");return TRUE;}
-   int dates[]={0,20270101,20270321,20270621};
-   for(int i=0;i<4;i++)if(IsDlgButtonChecked(d,510+i))app.switchScene(dates[i]);
-   EndDialog(d,1);return TRUE;
-  }
- }
- return FALSE;
-}
-static void action(int k){
- switch(k){
- case VK_F11:app.fullscreen();break;
- case 'T':DialogBoxW(app.inst,MAKEINTRESOURCEW(104),app.win,skyDialog);break;
- case VK_F7:app.describe();break;
- case 'R':app.switchScene(0);break;
- case '1':app.switchScene(20270101);break;
- case '2':app.switchScene(20270321);break;
- case '3':app.switchScene(20270621);break;
- case VK_ESCAPE:if(app.full)app.fullscreen();break;
- case VK_SPACE:app.pause(!app.paused);break;
- case 'S':{
-  bool prev=app.paused;app.pause(true);
-  DialogBoxW(app.inst,MAKEINTRESOURCEW(101),app.win,settings);
-  app.pause(prev);break;
- }
- case VK_F8:if(!app.stats.active){app.pause(false);app.stats.begin(30);app.caption();}break;
- case VK_F1:note(app.win,L"六月之约  /  P2   ·   离线教室展示\n\n双击或 F11    切换全屏\nEsc    返回窗口\n空格    暂停或继续\nS    板书    T    光照    F7    天文\nF8    性能    1 / 2 / 3    冬春夏    R    实时\nAlt + F4    退出\n\n未设日期时，128 天仅作演示。");break;
- case 'Q':PostMessageW(app.win,WM_CLOSE,0,0);break;
- }
-}
-static INT_PTR CALLBACK commands(HWND d,UINT m,WPARAM a,LPARAM){
- if(m==WM_INITDIALOG){
-  if(app.full)SetDlgItemTextW(d,401,L"返回窗口      Esc");
-  if(app.paused)SetDlgItemTextW(d,402,L"继续播放      空格");
-  if(app.stats.active)EnableWindow(GetDlgItem(d,404),FALSE);
-  return TRUE;
- }
- if(m==WM_COMMAND){
-  int cmd=LOWORD(a);
-  if(cmd==IDCANCEL){EndDialog(d,0);return TRUE;}
-  int choices[]={VK_F11,VK_SPACE,'S',VK_F8,VK_F1,'Q','T',VK_F7};
-  if(cmd>=401&&cmd<=408){EndDialog(d,choices[cmd-401]);return TRUE;}
- }
- return FALSE;
-}
+#include "wind.hpp"
+#include "input.hpp"
 static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM a,LPARAM b){
  switch(m){
  case WM_SIZE:app.w=LOWORD(b);app.h=HIWORD(b);app.dirty=true;return 0;
@@ -317,12 +225,12 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM a,LPARAM b){
  case WM_TIMECHANGE:case WM_POWERBROADCAST:app.lastCalendar=-2;app.dirty=true;return TRUE;
  case WM_ERASEBKGND:return 1;
  case WM_PAINT:{PAINTSTRUCT ps;BeginPaint(h,&ps);EndPaint(h,&ps);app.dirty=true;return 0;}
- case WM_LBUTTONDBLCLK:action(VK_F11);return 0;
- case WM_KEYDOWN:if(!(b&(1LL<<30)))action(int(a));return 0;
- case WM_CONTEXTMENU:{
-  auto cmd=DialogBoxW(app.inst,MAKEINTRESOURCEW(103),h,commands);
-  if(cmd>0)action(int(cmd));
-  return 0;}
+ case WM_MOUSEMOVE:case WM_LBUTTONDOWN:case WM_LBUTTONUP:case WM_LBUTTONDBLCLK:
+ case WM_MOUSEWHEEL:case WM_CONTEXTMENU:case WM_CAPTURECHANGED:case WM_KILLFOCUS:
+ case WM_KEYDOWN:case WM_CHAR:
+  if(uiMessage(h,m,a,b))return 0;
+  break;
+ case WM_SETCURSOR:if(LOWORD(b)==HTCLIENT&&bell::ui.page&&bell::ui.hot){SetCursor(LoadCursorW(nullptr,IDC_HAND));return TRUE;}break;
  case WM_CLOSE:app.quit=true;return 0;
  case WM_DESTROY:PostQuitMessage(0);return 0;
  }
@@ -348,7 +256,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
   if(s.rfind(L"--size=",0)==0)swscanf(s.c_str()+7,L"%dx%d",&width,&height);
  }
  LocalFree(argv);
- HANDLE instanceLock=CreateMutexW(nullptr,FALSE,L"Local\\JunePromise-P2");
+ HANDLE instanceLock=CreateMutexW(nullptr,FALSE,L"Local\\JunePromise-Windbell");
  if(instanceLock&&GetLastError()==ERROR_ALREADY_EXISTS){
   auto prev=FindWindowW(className,nullptr);
   if(prev){if(IsIconic(prev))ShowWindow(prev,SW_RESTORE);SetForegroundWindow(prev);}
@@ -371,12 +279,12 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
   app.display.setup(app.win,app.film->width,app.film->height,software);
   if(seconds){app.autoTest=true;app.stats.begin(seconds);}
   app.scene=std::make_unique<light::Stage>(*app.film);app.previewStart=now();
-  app.calendar();ShowWindow(app.win,SW_SHOW);if(fullscreen)app.fullscreen();
+  app.calendar();app.render(now());ShowWindow(app.win,SW_SHOW);if(fullscreen||app.pref.startFull)app.fullscreen();
   timeBeginPeriod(1);app.run();timeEndPeriod(1);
  }catch(const std::exception&){
   MessageBoxW(nullptr,L"启动或帧解码失败，请核验原始发行包。",title,MB_ICONERROR);app.exitCode=3;
  }
- app.display.close();if(app.win)DestroyWindow(app.win);
+ teardownUI();app.display.close();if(app.win)DestroyWindow(app.win);
  if(localFont)RemoveFontMemResourceEx(localFont);
  if(instanceLock)CloseHandle(instanceLock);
  return app.exitCode;
