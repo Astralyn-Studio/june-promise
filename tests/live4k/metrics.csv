@@ -1,0 +1,2 @@
+renderer,client_w,client_h,dpi,fullscreen,elapsed_s,intervals,present_fps,skipped_source_frames,interval_p95_ms,interval_max_ms,render_p95_ms,cpu_pct_of_one_core,peak_working_set_MiB,peak_private_MiB
+"llvmpipe (LLVM 19.1.7, 256 bits)",3840,2160,144,1,12.029,214,17.791,149,81.252,264.147,81.230,184.98,307.08,-1.00

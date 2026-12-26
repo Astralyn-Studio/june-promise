@@ -1,0 +1,61 @@
+#pragma once
+#include <GL/gl.h>
+#include "core.hpp"
+#include "scaler.hpp"
+struct Presenter {
+ Scaler scale;
+ HWND window{}; HDC dc{}; HGLRC rc{}; GLuint tex{};
+ BITMAPINFO bitmap{}; int width=0,height=0;
+ std::string driver="GDI";
+ void setup(HWND hwnd,int w,int h,bool software){
+  width=w;height=h;window=hwnd;dc=GetDC(hwnd);
+  auto& bi=bitmap.bmiHeader;
+  bi.biSize=sizeof(bi);bi.biWidth=w;bi.biHeight=-h;
+  bi.biPlanes=1;bi.biBitCount=32;bi.biCompression=BI_RGB;
+  if(software)return;
+  PIXELFORMATDESCRIPTOR fmt={};
+  fmt.nSize=sizeof(fmt);fmt.nVersion=1;fmt.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;
+  fmt.iPixelType=PFD_TYPE_RGBA;fmt.cColorBits=24;
+  int id=ChoosePixelFormat(dc,&fmt);
+  if(!id||!SetPixelFormat(dc,id,&fmt))return;
+  rc=wglCreateContext(dc);
+  if(!rc||!wglMakeCurrent(dc,rc)){dropGL();return;}
+  GLint maxSize=0;glGetIntegerv(GL_MAX_TEXTURE_SIZE,&maxSize);
+  if(maxSize<std::max(w,h)){dropGL();return;}
+  glGenTextures(1,&tex);glBindTexture(GL_TEXTURE_2D,tex);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,0x812F);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,0x812F);
+  glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,w,h,0,0x80E1,GL_UNSIGNED_BYTE,nullptr);
+  if(glGetError()!=GL_NO_ERROR){dropGL();return;}
+  glEnable(GL_TEXTURE_2D);
+  driver=(const char*)glGetString(GL_RENDERER);
+ }
+ void dropGL(){
+  if(rc){if(tex)glDeleteTextures(1,&tex);wglMakeCurrent(nullptr,nullptr);wglDeleteContext(rc);}
+  rc=nullptr;driver="GDI";
+ }
+ void close(){dropGL();if(dc)ReleaseDC(window,dc);dc=nullptr;}
+ void present(const june::Bytes& data,int w,int h,bool force){
+  if(!dc||!w||!h)return;
+  auto v=june::fit(w,h);
+  if(rc){
+   glClearColor(.035f,.075f,.09f,1);glClear(GL_COLOR_BUFFER_BIT);
+   glViewport(v.x,h-v.h-v.y,v.w,v.h);
+   glTexSubImage2D(GL_TEXTURE_2D,0,0,0,width,height,0x80E1,GL_UNSIGNED_BYTE,data.data());
+   glBegin(GL_QUADS);
+   glTexCoord2f(0,0);glVertex2f(-1,1);glTexCoord2f(1,0);glVertex2f(1,1);
+   glTexCoord2f(1,1);glVertex2f(1,-1);glTexCoord2f(0,1);glVertex2f(-1,-1);
+   glEnd();
+   if(glGetError()==GL_NO_ERROR&&SwapBuffers(dc))return;
+   dropGL();
+  }
+  PatBlt(dc,0,0,w,v.y,BLACKNESS);PatBlt(dc,0,v.y+v.h,w,h-v.y-v.h,BLACKNESS);
+  PatBlt(dc,0,v.y,v.x,v.h,BLACKNESS);PatBlt(dc,v.x+v.w,v.y,w-v.x-v.w,v.h,BLACKNESS);
+  scale.sample(data,width,height,v.w,v.h,force,[&](int x,int y,int a,int b,const void* pixels){
+   bitmap.bmiHeader.biWidth=a;bitmap.bmiHeader.biHeight=-b;
+   SetDIBitsToDevice(dc,v.x+x,v.y+y,a,b,0,0,0,b,pixels,&bitmap,DIB_RGB_COLORS);
+  });
+ }
+};

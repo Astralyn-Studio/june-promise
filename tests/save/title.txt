@@ -1,0 +1,1 @@
+     0xe00001 "六月之约   ·   昼夜试映   T 光照    F7 天文   ·   上海时间   175 天      F11 全屏    右键菜单": ("junepromise.exe" "junepromise.exe")  1920x1080+0+0  +0+0

@@ -1,0 +1,235 @@
+{
+  "schema": 2,
+  "project": "June Promise · Stage A.1 r3",
+  "date": "unconfigured",
+  "sample": {
+    "days": 128,
+    "date": null
+  },
+  "canvas": {
+    "width": 1672,
+    "height": 941,
+    "unit": "pixel",
+    "origin": "top-left",
+    "destination": [
+      [
+        1920,
+        1080
+      ],
+      [
+        1280,
+        720
+      ]
+    ],
+    "aspect": "Full original framing. Uniform width fit. Extra 0.5 px height resampled at output.",
+    "workingColor": "sRGB artwork, linear sRGB energy withdrawal",
+    "video": "SDR BT.709 limited range",
+    "pngAlpha": "straight"
+  },
+  "time": {
+    "fps": 30,
+    "duration": 15,
+    "frames": 450,
+    "phase": "2*pi*(frame%450)/450",
+    "camera": "locked",
+    "sound": false,
+    "responseHz": 120
+  },
+  "anchors": {
+    "board": [
+      [
+        436,
+        236
+      ],
+      [
+        1318,
+        236
+      ],
+      [
+        1318,
+        505
+      ],
+      [
+        436,
+        505
+      ]
+    ],
+    "transom": [
+      [
+        126,
+        173
+      ],
+      [
+        207,
+        203
+      ]
+    ],
+    "lectern": [
+      [
+        460,
+        515
+      ],
+      [
+        678,
+        514
+      ]
+    ],
+    "doorJamb": [
+      1526,
+      155
+    ],
+    "nearDesk": [
+      [
+        566,
+        819
+      ],
+      [
+        499,
+        925
+      ]
+    ],
+    "boardUV": "axis-aligned four-corner mapping"
+  },
+  "layers": [
+    {
+      "name": "source",
+      "source": "source/clean-study-02.png",
+      "author": "ImageGen, derivative on conversation reference",
+      "size": [
+        1672,
+        941
+      ],
+      "scaled": false,
+      "purpose": "daylight painted master for this proof"
+    },
+    {
+      "name": "window-patch",
+      "source": "source/window-repair.png",
+      "author": "ImageGen, local edit of clean-study-02",
+      "size": [
+        1672,
+        941
+      ],
+      "scaled": false,
+      "purpose": "reveal behind moving drapery",
+      "appliedInside": [
+        0,
+        21,
+        376,
+        605
+      ]
+    },
+    {
+      "z": 0,
+      "name": "room",
+      "source": "clean/interior.png",
+      "op": "replace",
+      "fixed": [
+        "desk edges",
+        "clock",
+        "sign",
+        "mullions",
+        "direct light outside selected masks",
+        "pink underline",
+        "airplane"
+      ]
+    },
+    {
+      "z": 1,
+      "name": "sky-cloud",
+      "source": "layers/cumulus.png",
+      "mask": "masks/pane.png",
+      "op": "over",
+      "motion": "band limited drift, parallax under foliage",
+      "amplitudePx": [
+        12,
+        1.52
+      ],
+      "limits": "inside window above ridgeline only"
+    },
+    {
+      "z": 2,
+      "name": "leaf-clusters",
+      "source": "layers/branches.png",
+      "mask": "masks/pane.png",
+      "op": "premultiplied interpolation then over",
+      "motion": "wind.h and scene.cpp, upper boughs plus low canopy"
+    },
+    {
+      "z": 3,
+      "name": "voile",
+      "source": "layers/veil.png",
+      "mask": "masks/cloth.png",
+      "op": "over",
+      "motion": "silk.h / two triangulated surfaces, elastic response, depth arc, transmission",
+      "pinsY": [
+        44,
+        157
+      ],
+      "nodesPerPanel": [
+        63,
+        151
+      ],
+      "observations": "../tests/cloth.csv"
+    },
+    {
+      "z": 4,
+      "name": "light-difference",
+      "source": "daylight/sun-transfer.png",
+      "mask": "masks/direct.png",
+      "tags": "masks/surface.png",
+      "op": "remove isolated light in linear RGB, transport within receiver, add attenuated energy",
+      "coolLimit": "clean/cool-zone.png",
+      "surfaces": {
+        "1": "board",
+        "2": "wainscot",
+        "3": "platform",
+        "4": "aisle",
+        "5": "door",
+        "6-10": "desktops",
+        "11": "lectern",
+        "12": "wall",
+        "13": "chair"
+      },
+      "idScale": 16,
+      "motion": "shared periodic wind, offset in receiver coordinates"
+    },
+    {
+      "z": 5,
+      "name": "dust",
+      "op": "soft glint",
+      "count": 31,
+      "motion": "low amplitude elliptical paths"
+    },
+    {
+      "z": 6,
+      "name": "chalk",
+      "source": "layers/chalk.png",
+      "atlas": [
+        4,
+        4
+      ],
+      "tile": 384,
+      "characters": "距中考还有天0123456789",
+      "op": "alpha over, local warm tint",
+      "layout": "../render-engine/layout.js",
+      "placement": [
+        878,
+        354
+      ],
+      "motion": "date change only",
+      "exports": [
+        "layers/chalk128.png",
+        "layers/chalk127.png"
+      ]
+    }
+  ],
+  "checks": [
+    "clean/blank.png",
+    "layers/slate.png",
+    "../releases/Breeze.jpg",
+    "../tests/frames.json"
+  ],
+  "sourceOfTruth": "../render-engine/scene.cpp rasterizes the masks and performs the animation. Change coordinates there and regenerate after a new plate is registered.",
+  "timezone": "Asia/Shanghai"
+}

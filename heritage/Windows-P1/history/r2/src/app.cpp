@@ -1,0 +1,297 @@
+#define NOMINMAX
+#define _WIN32_WINNT 0x0A00
+#include <windows.h>
+#include <shellapi.h>
+#include <shlobj.h>
+#include <commctrl.h>
+#include <psapi.h>
+#include <mmsystem.h>
+#include <ctime>
+#include <cmath>
+#include <cstdio>
+#include <memory>
+#include "present.hpp"
+using namespace june;
+using std::wstring;
+extern "C" const uint8_t artwork[], artwork_end[];
+constexpr wchar_t title[]=L"六月之约";
+constexpr wchar_t className[]=L"JunePromiseP1";
+double now(){
+ static double scale=[](){LARGE_INTEGER f;QueryPerformanceFrequency(&f);return 1./f.QuadPart;}();
+ LARGE_INTEGER q;QueryPerformanceCounter(&q);return q.QuadPart*scale;
+}
+double cpu(){
+ FILETIME a,b,k,u;GetProcessTimes(GetCurrentProcess(),&a,&b,&k,&u);
+ auto t=[](FILETIME f){return ((uint64_t(f.dwHighDateTime)<<32)+f.dwLowDateTime)*1e-7;};
+ return t(k)+t(u);
+}
+struct Stats{
+ bool active=false;double start=0,previous=0,c0=0,limit=0;
+ size_t peak=0,priv=0;
+ int dropped=0;
+ std::vector<double> times,render;
+ void begin(double seconds){*this=Stats{};limit=seconds;active=true;}
+ void frame(double end,double duration,int missed){
+  if(!active)return;
+  if(start==0){start=end;c0=cpu();}
+  else {times.push_back(1000*(end-previous));render.push_back(1000*duration);dropped+=missed;}
+  previous=end;
+  if(times.size()%10==0){
+   PROCESS_MEMORY_COUNTERS_EX p{};p.cb=sizeof(p);
+   if(GetProcessMemoryInfo(GetCurrentProcess(),(PROCESS_MEMORY_COUNTERS*)&p,sizeof(p))){
+    peak=std::max(peak,size_t(p.WorkingSetSize));priv=std::max(priv,size_t(p.PrivateUsage));
+   }
+  }
+ }
+ bool ready() const{return active&&start>0&&previous-start>=limit;}
+ bool write(const wstring& file,const Presenter& display,int w,int h,int dpi,bool fs){
+  active=false;if(times.empty())return false;
+  FILE* f=_wfopen(file.c_str(),L"wb");if(!f)return false;
+  double elapsed=previous-start,pct=100*(cpu()-c0)/elapsed;
+  std::sort(times.begin(),times.end());std::sort(render.begin(),render.end());
+  size_t i=(times.size()-1)*95/100;
+  fprintf(f,"renderer,client_w,client_h,dpi,fullscreen,elapsed_s,intervals,present_fps,skipped_source_frames,interval_p95_ms,interval_max_ms,render_p95_ms,cpu_pct_of_one_core,peak_working_set_MiB,peak_private_MiB\r\n");
+  fprintf(f,"\"%s\",%d,%d,%d,%d,%.3f,%zu,%.3f,%d,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f\r\n",display.driver.c_str(),w,h,dpi,int(fs),elapsed,times.size(),times.size()/elapsed,dropped,times[i],times.back(),render[i],pct,peak/1048576.,priv/1048576.);
+  return fclose(f)==0;
+ }
+};
+struct App{
+ HINSTANCE inst{}; HWND win{}; Presenter display;
+ std::unique_ptr<Film> film;
+ Chalk ink,old;Bytes picture;
+ int shown=-1,w=0,h=0;
+ Options opt;
+ wstring directory,config;
+ WINDOWPLACEMENT placement{sizeof(WINDOWPLACEMENT),0,0,{},{},{}};
+ bool full=false,paused=false,dirty=true,autoTest=false,quit=false,modal=false;
+ double epoch=0,stopTime=0,transition=-5,lastCalendar=-2;
+ long long tick=-1;
+ Stats stats;
+ UINT dpi()const{
+  static auto fn=(UINT(WINAPI*)(HWND))(void*)GetProcAddress(GetModuleHandleW(L"user32.dll"),"GetDpiForWindow");
+  return fn?fn(win):96;
+ }
+ void paths(){
+  wchar_t buffer[MAX_PATH]={};
+  if(SHGetFolderPathW(nullptr,CSIDL_LOCAL_APPDATA|CSIDL_FLAG_CREATE,nullptr,SHGFP_TYPE_CURRENT,buffer)!=S_OK)return;
+  directory=wstring(buffer)+L"\\JunePromise";
+  CreateDirectoryW(directory.c_str(),nullptr);
+  config=directory+L"\\settings.ini";
+  auto get=[&](const wchar_t* key,int def){return int(GetPrivateProfileIntW(L"board",key,def,config.c_str()));};
+  opt.target=get(L"date",0);if(dateSerial(opt.target)<0)opt.target=0;
+  opt.scale=std::clamp(get(L"scale",100),84,103);opt.dx=std::clamp(get(L"x",0),-22,22);
+  opt.dy=std::clamp(get(L"y",0),-6,6);opt.visible=get(L"visible",1)!=0;
+ }
+ bool save(Options o){
+  if(config.empty())return false;
+  auto tmp=config+L".tmp";FILE* f=_wfopen(tmp.c_str(),L"wb");if(!f)return false;
+  int n=fprintf(f,"[board]\r\ndate=%d\r\nscale=%d\r\nx=%d\r\ny=%d\r\nvisible=%d\r\n",o.target,o.scale,o.dx,o.dy,o.visible);
+  if(fclose(f)||n<=0)return false;
+  CopyFileW(config.c_str(),(config+L".bak").c_str(),FALSE);
+  return MoveFileExW(tmp.c_str(),config.c_str(),MOVEFILE_WRITE_THROUGH|MOVEFILE_REPLACE_EXISTING);
+ }
+ void caption(){
+  wstring s=title;
+  if(!opt.visible)s+=L"   ·   净板";
+  else if(!opt.target)s+=L"   ·   演示 128 天，按 S 设置考试日期";
+  else s+=L"   ·   上海时间   "+std::to_wstring(shown)+L" 天";
+  s+=L"      F11 全屏    右键菜单";
+  if(paused)s+=L"   |   暂停";
+  if(stats.active)s+=L"   |   性能采样中";
+  SetWindowTextW(win,s.c_str());
+ }
+ void calendar(bool force=false){
+  int n=days(opt.target,std::time(nullptr));if(n<0)n=128;
+  if(n!=shown||force){
+   old=std::move(ink);ink.build(*film,n,opt);transition=shown<0?-5:now();shown=n;dirty=true;caption();
+  }
+ }
+ void bounds(){
+  MONITORINFO mi{};mi.cbSize=sizeof(mi);
+  GetMonitorInfoW(MonitorFromWindow(win,MONITOR_DEFAULTTONEAREST),&mi);
+  auto r=mi.rcMonitor;
+  SetWindowPos(win,HWND_TOP,r.left,r.top,r.right-r.left,r.bottom-r.top,SWP_FRAMECHANGED|SWP_NOOWNERZORDER);
+ }
+ void fullscreen(){
+  if(!full){
+   GetWindowPlacement(win,&placement);
+   full=true;SetWindowLongPtrW(win,GWL_STYLE,WS_POPUP|WS_VISIBLE);bounds();
+  }else{
+   full=false;SetWindowLongPtrW(win,GWL_STYLE,WS_OVERLAPPEDWINDOW|WS_VISIBLE);
+   SetWindowPlacement(win,&placement);
+   SetWindowPos(win,nullptr,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_FRAMECHANGED);
+  }
+  dirty=true;
+ }
+ void pause(bool p){
+  if(paused==p)return;
+  if(p)stopTime=now();else epoch+=now()-stopTime;
+  paused=p;caption();dirty=true;
+ }
+ void render(double t){
+  double begin=now();
+  long long step=(long long)(std::max(0.,(paused?stopTime:t)-epoch)*film->hz);
+  int skipped=tick<0?0:int(std::max(0LL,step-tick-1));tick=step;
+  film->seek(int(tick%film->frames));picture=film->pixels;
+  float a=std::clamp(float((t-transition)/.8),0.f,1.f);
+  a=a*a*(3-2*a);
+  if(a<1)old.draw(picture,1-a);
+  ink.draw(picture,a);
+  display.present(picture,w,h);dirty=false;
+  double end=now();stats.frame(end,end-begin,skipped);
+  if(stats.ready()){
+   wstring report=autoTest?L"metrics.csv":directory+L"\\metrics.csv";
+   bool ok=stats.write(report,display,w,h,dpi(),full);
+   if(autoTest){quit=true;exitCode=ok?0:4;return;}
+   caption();
+   MessageBoxW(win,ok?(L"采样已保存到\n"+report).c_str():L"无法保存报告。",title,MB_OK);
+  }
+ }
+ int exitCode=0;
+ void run(){
+  epoch=now();if(paused)stopTime=epoch;
+  while(!quit){
+   MSG msg;
+   while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){
+    if(msg.message==WM_QUIT){quit=true;break;}
+    TranslateMessage(&msg);DispatchMessageW(&msg);
+   }
+   if(quit)break;
+   double t=now();
+   if(t-lastCalendar>=1){lastCalendar=t;calendar();}
+   bool visible=!IsIconic(win)&&w&&h;
+   double next=epoch+double(tick+1)/film->hz;
+   bool blend=t-transition<.84;
+   if(visible&&(dirty||(!paused&&t>=next)||(paused&&blend))){
+    render(t);if(paused&&blend)MsgWaitForMultipleObjects(0,nullptr,FALSE,32,QS_ALLINPUT);
+   }else{
+    DWORD delay=(!visible||paused)?400:DWORD(std::clamp(std::ceil((next-t)*1000),1.,40.));
+    MsgWaitForMultipleObjects(0,nullptr,FALSE,delay,QS_ALLINPUT);
+   }
+  }
+ }
+} app;
+static INT_PTR CALLBACK settings(HWND d,UINT m,WPARAM a,LPARAM){
+ auto fill=[&](Options o){
+  wchar_t date[24]={};if(o.target)swprintf(date,24,L"%04d-%02d-%02d",o.target/10000,o.target/100%100,o.target%100);
+  SetDlgItemTextW(d,201,date);SetDlgItemInt(d,202,o.scale,TRUE);SetDlgItemInt(d,203,o.dx,TRUE);SetDlgItemInt(d,204,o.dy,TRUE);
+  CheckDlgButton(d,206,o.visible?BST_CHECKED:BST_UNCHECKED);
+ };
+ if(m==WM_INITDIALOG){fill(app.opt);return TRUE;}
+ if(m==WM_COMMAND){
+  int cmd=LOWORD(a);
+  if(cmd==IDCANCEL){EndDialog(d,0);return TRUE;}
+  if(cmd==205){fill({});return TRUE;}
+  if(cmd==IDOK){
+   Options o;wchar_t input[64];GetDlgItemTextW(d,201,input,64);
+   int y=0,mo=0,day=0;
+   if(input[0]){
+    if(wcslen(input)!=10||!std::all_of(input,input+10,[](wchar_t x){return (x>=48&&x<=57)||x==45;})||std::count(input,input+10,L'-')!=2||input[4]!=L'-'||input[7]!=L'-'||swscanf(input,L"%4d-%2d-%2d",&y,&mo,&day)!=3||
+     serial(y,mo,day)<0||wcsspn(input,L"0123456789-")!=10){
+     MessageBoxW(d,L"请填写有效日期，例如 YYYY-MM-DD，或留空。",title,MB_ICONWARNING);return TRUE;
+    }
+    o.target=y*10000+mo*100+day;
+   }
+   BOOL v1,v2,v3;o.scale=GetDlgItemInt(d,202,&v1,TRUE);o.dx=GetDlgItemInt(d,203,&v2,TRUE);o.dy=GetDlgItemInt(d,204,&v3,TRUE);
+   if(!v1||!v2||!v3||o.scale<84||o.scale>103||o.dx< -22||o.dx>22||o.dy< -6||o.dy>6){
+    MessageBoxW(d,L"请在标注范围内输入整数。",title,MB_ICONWARNING);return TRUE;
+   }
+   o.visible=IsDlgButtonChecked(d,206)==BST_CHECKED;
+   if(!app.save(o)){MessageBoxW(d,L"无法在本地用户目录保存设置。",title,MB_ICONWARNING);return TRUE;}
+   app.opt=o;app.calendar(true);EndDialog(d,1);return TRUE;
+  }
+ }
+ return FALSE;
+}
+static void action(int k){
+ switch(k){
+ case VK_F11:app.fullscreen();break;
+ case VK_ESCAPE:if(app.full)app.fullscreen();break;
+ case VK_SPACE:app.pause(!app.paused);break;
+ case 'S':{
+  bool prev=app.paused;app.pause(true);
+  DialogBoxW(app.inst,MAKEINTRESOURCEW(101),app.win,settings);
+  app.pause(prev);break;
+ }
+ case VK_F8:if(!app.stats.active){app.pause(false);app.stats.begin(30);app.caption();}break;
+ case VK_F1:MessageBoxW(app.win,L"六月之约  /  P1   ·   离线教室展示\n\n双击或 F11    切换全屏\nEsc    返回窗口\n空格    暂停或继续\nS    考试日期和板书设置\nF8    采样 30 秒性能数据\nAlt + F4    退出\n\n未设日期时，128 天仅作演示。",title,MB_OK);break;
+ case 'Q':PostMessageW(app.win,WM_CLOSE,0,0);break;
+ }
+}
+static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM a,LPARAM b){
+ switch(m){
+ case WM_SIZE:app.w=LOWORD(b);app.h=HIWORD(b);app.dirty=true;return 0;
+ case WM_DPICHANGED:{
+  auto r=(RECT*)b;
+  if(app.full)app.bounds();else SetWindowPos(h,nullptr,r->left,r->top,r->right-r->left,r->bottom-r->top,SWP_NOZORDER|SWP_NOACTIVATE);
+  app.dirty=true;return 0;}
+ case WM_DISPLAYCHANGE:if(app.full)app.bounds();app.dirty=true;return 0;
+ case WM_TIMECHANGE:case WM_POWERBROADCAST:app.lastCalendar=-2;app.dirty=true;return TRUE;
+ case WM_ERASEBKGND:return 1;
+ case WM_PAINT:{PAINTSTRUCT ps;BeginPaint(h,&ps);EndPaint(h,&ps);app.dirty=true;return 0;}
+ case WM_LBUTTONDBLCLK:action(VK_F11);return 0;
+ case WM_KEYDOWN:if(!(b&(1LL<<30)))action(int(a));return 0;
+ case WM_CONTEXTMENU:{
+  POINT p;GetCursorPos(&p);HMENU menu=CreatePopupMenu();
+  AppendMenuW(menu,MF_STRING,VK_F11,app.full?L"返回窗口\tEsc":L"全屏展示\tF11");
+  AppendMenuW(menu,MF_STRING,VK_SPACE,app.paused?L"继续播放\t空格":L"暂停动画\t空格");
+  AppendMenuW(menu,MF_STRING,'S',L"日期与板书设置\tS");
+  AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
+  AppendMenuW(menu,MF_STRING|(app.stats.active?MF_GRAYED:0),VK_F8,L"性能采样 30 秒\tF8");
+  AppendMenuW(menu,MF_STRING,VK_F1,L"使用帮助\tF1");
+  AppendMenuW(menu,MF_STRING,'Q',L"退出\tAlt + F4");
+  int cmd=TrackPopupMenu(menu,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,h,nullptr);
+  DestroyMenu(menu);action(cmd);return 0;}
+ case WM_CLOSE:app.quit=true;return 0;
+ case WM_DESTROY:PostQuitMessage(0);return 0;
+ }
+ return DefWindowProcW(h,m,a,b);
+}
+int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
+ app.inst=instance;
+ auto res=FindResourceW(instance,MAKEINTRESOURCEW(301),RT_RCDATA);
+ DWORD count=0;HANDLE localFont=AddFontMemResourceEx(LockResource(LoadResource(instance,res)),SizeofResource(instance,res),nullptr,&count);
+ auto aware=(BOOL(WINAPI*)(DPI_AWARENESS_CONTEXT))(void*)GetProcAddress(GetModuleHandleW(L"user32.dll"),"SetProcessDpiAwarenessContext");
+ if(aware)aware(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+ INITCOMMONCONTROLSEX cc{sizeof(cc),ICC_STANDARD_CLASSES};InitCommonControlsEx(&cc);
+ int argc=0;auto argv=CommandLineToArgvW(GetCommandLineW(),&argc);
+ bool fullscreen=false,software=false;int width=0,height=0,seconds=0;
+ for(int i=1;i<argc;i++){
+  wstring s=argv[i];if(s==L"--fullscreen")fullscreen=true;
+  if(s==L"--gdi")software=true;
+  if(s.rfind(L"--bench=",0)==0)seconds=std::clamp(_wtoi(s.c_str()+8),3,3600);
+  if(s.rfind(L"--size=",0)==0)swscanf(s.c_str()+7,L"%dx%d",&width,&height);
+ }
+ LocalFree(argv);
+ HANDLE instanceLock=CreateMutexW(nullptr,FALSE,L"Local\\JunePromise-P1");
+ if(instanceLock&&GetLastError()==ERROR_ALREADY_EXISTS){
+  auto prev=FindWindowW(className,nullptr);
+  if(prev){if(IsIconic(prev))ShowWindow(prev,SW_RESTORE);SetForegroundWindow(prev);}
+  CloseHandle(instanceLock);return 2;
+ }
+ try{
+  app.paths();app.film=std::make_unique<Film>(artwork,size_t(artwork_end-artwork));
+  WNDCLASSEXW wc{};wc.cbSize=sizeof(wc);wc.style=CS_OWNDC|CS_DBLCLKS;wc.lpfnWndProc=proc;wc.hInstance=instance;
+  wc.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(1));wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.lpszClassName=className;
+  if(!RegisterClassExW(&wc))throw std::runtime_error("Register");
+  RECT area{};SystemParametersInfoW(SPI_GETWORKAREA,0,&area,0);
+  int aw=area.right-area.left,ah=area.bottom-area.top;
+  if(width<320||height<180||width>7680||height>4320){auto v=fit(aw*83/100,ah*82/100);width=v.w;height=v.h;}
+  RECT r{0,0,width,height};AdjustWindowRectEx(&r,WS_OVERLAPPEDWINDOW,FALSE,0);
+  int ww=r.right-r.left,wh=r.bottom-r.top;
+  app.win=CreateWindowExW(0,className,title,WS_OVERLAPPEDWINDOW,area.left+std::max(0,(aw-ww)/2),area.top+std::max(0,(ah-wh)/2),ww,wh,nullptr,nullptr,instance,nullptr);
+  if(!app.win)throw std::runtime_error("Window");
+  RECT c{};GetClientRect(app.win,&c);
+  SetWindowPos(app.win,nullptr,0,0,ww+width-c.right,wh+height-c.bottom,SWP_NOMOVE|SWP_NOZORDER);
+  app.display.setup(app.win,app.film->width,app.film->height,software);
+  if(seconds){app.autoTest=true;app.stats.begin(seconds);}
+  app.calendar();ShowWindow(app.win,SW_SHOW);if(fullscreen)app.fullscreen();
+  timeBeginPeriod(1);app.run();timeEndPeriod(1);
+ }catch(const std::exception&){
+  MessageBoxW(nullptr,L"启动或帧解码失败，请核验原始发行包。",title,MB_ICONERROR);app.exitCode=3;
+ }
+ app.display.close();if(app.win)DestroyWindow(app.win);
+ if(localFont)RemoveFontMemResourceEx(localFont);
+ if(instanceLock)CloseHandle(instanceLock);
+ return app.exitCode;
+}

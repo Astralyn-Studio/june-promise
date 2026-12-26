@@ -1,0 +1,786 @@
+[
+  {
+    "path": "art/clean/blank.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "clean / blank",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "7ed3c3ebe37a820f1406a681b2b0d6183971fe43046a7071bb320618136ff6a4"
+  },
+  {
+    "path": "art/clean/cool-zone.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "clean / cool-zone",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "2109f6f5b60a6c199bd9d2c596200cb2321468d0ccd1d350769eb49c503ab30e"
+  },
+  {
+    "path": "art/clean/interior.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "clean / interior",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "e10d7b5cb8ce70b4682b7c8aefac18f8fa74977ca4f059c13ccec4ec885aa1c7"
+  },
+  {
+    "path": "art/daylight/sun-transfer.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "daylight / sun-transfer",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "8e3caba424558eeadacde956ade7dda84acf8cfb4dcf43984fb8e15b88571c58"
+  },
+  {
+    "path": "art/layers/branches.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": true,
+    "role": "layers / branches",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "61a28fc196be483c900c04f5dc39f52060638ccd8c3cc01936cc6e947999e97a"
+  },
+  {
+    "path": "art/layers/chalk.png",
+    "size": [
+      1536,
+      1536
+    ],
+    "origin": "letter.js 独立生成 1536×1536 字形图集",
+    "version": "A.1 r3",
+    "transparentPixels": true,
+    "role": "layers / chalk",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "d5a2de3888f782160c805c3678541cb266c4922088c251fa8ed4c066085e0e48"
+  },
+  {
+    "path": "art/layers/chalk127.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": true,
+    "role": "layers / chalk127",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "f4d9b87567c90e5b34bac9d10ad545d6bdfbd852f06b2c8061756c5321525aa0"
+  },
+  {
+    "path": "art/layers/chalk128.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": true,
+    "role": "layers / chalk128",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "be3bc1e3b45ccad050eb1f0223c50e8f2ca478569015e1adfbcbbce555f4f941"
+  },
+  {
+    "path": "art/layers/cumulus.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": true,
+    "role": "layers / cumulus",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "e84e38f67c6d37df7fc8c88187fbd2411fc389765222c8b53b97e5b263a6cbaa"
+  },
+  {
+    "path": "art/layers/slate.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": true,
+    "role": "layers / slate",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "9d0a518d8dee54e12d36ecc40072797cb20d95bebc0dc34c29565835dc3140ce"
+  },
+  {
+    "path": "art/layers/veil.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": true,
+    "role": "layers / veil",
+    "redrawn": "局部纱面重构",
+    "upscaled": false,
+    "sha256": "0b9b45057ac314ce93f401e37a02db6ab7bd6b3d2a2a1f97c09ffefd38ce2531"
+  },
+  {
+    "path": "art/masks/cloth.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "masks / cloth",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "99019455c7ec56e3b18b16aceab2e052b07a81bcc8c90cec9492cef25aaa42fc"
+  },
+  {
+    "path": "art/masks/direct.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "masks / direct",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "5f261a08a5002322d0a4be8fc505742678eae128b5f46726673e17f5fac07756"
+  },
+  {
+    "path": "art/masks/pane.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "masks / pane",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "0ef1ddd495aebdb3533aa97dd02b7682a00979d4743945e1109d08f7a59771dc"
+  },
+  {
+    "path": "art/masks/surface.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "masks / surface",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "8fa2fa7ffc64ea688443ec21071280d3c77fb403f8de83f2e54730a08dc103ed"
+  },
+  {
+    "path": "art/source/clean-study-02.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "继承 ImageGen 试画",
+    "version": "A",
+    "transparentPixels": false,
+    "role": "source / clean-study-02",
+    "redrawn": "继承补绘",
+    "upscaled": false,
+    "sha256": "af2eebb0c8079a21fc333bd899c758547559b45cf9f47a70834e45f3c7a6ae20"
+  },
+  {
+    "path": "art/source/window-repair.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "继承 ImageGen 局部补窗",
+    "version": "A",
+    "transparentPixels": false,
+    "role": "source / window-repair",
+    "redrawn": "继承补绘",
+    "upscaled": false,
+    "sha256": "7d1f445a6eb75f42429bf3d9ec72df0ebab9e9922bd535247c4ade1e6b981bfe"
+  },
+  {
+    "path": "experiments/v1.png",
+    "size": [
+      1305,
+      610
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 v1",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "b17aa91a331efdb6bb67c7da847b1dad001d6e7da323c35b42bc4029d092c735"
+  },
+  {
+    "path": "experiments/v2.png",
+    "size": [
+      1305,
+      610
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 v2",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "ca5fcbf59e200d9fe58a0eb3731449375875dadede2b5dd5a1cd0ee81455e0f8"
+  },
+  {
+    "path": "experiments/veil.png",
+    "size": [
+      390,
+      600
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 veil",
+    "transparentPixels": true,
+    "role": "构图与动画检验帧",
+    "redrawn": "局部纱面重构",
+    "upscaled": false,
+    "sha256": "916770d448de07e31dd1a9494c05a9e129c1859c8de06abe189c4120c3450ec6"
+  },
+  {
+    "path": "mobile-preview/Compare.mp4",
+    "size": [
+      1000,
+      1384
+    ],
+    "origin": "新旧 1080p 实片原尺寸裁切并排",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "审阅页 / Compare",
+    "redrawn": "程序或合成",
+    "upscaled": true,
+    "sha256": "c194be27fae8ed53d9b6fd8e2f13cd63311934bc9acb1393a690e4ceafcb5522"
+  },
+  {
+    "path": "mobile-preview/Day-change.mp4",
+    "size": [
+      1280,
+      720
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "审阅页 / Day-change",
+    "redrawn": "程序或合成",
+    "upscaled": true,
+    "sha256": "1ec1216f11787a6d391662a039936b1b6e79fd8d7ed6d66ef3151a0247fe7d78"
+  },
+  {
+    "path": "mobile-preview/June-Promise-1080p.mp4",
+    "size": [
+      1920,
+      1080
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "审阅页 / June-Promise-1080p",
+    "redrawn": "程序或合成",
+    "upscaled": true,
+    "sha256": "dbc8e2ba56baf3bb596418f293c5672bdea5956d6727d384eb1ea88053d8e749"
+  },
+  {
+    "path": "mobile-preview/June-Promise-720p.mp4",
+    "size": [
+      1280,
+      720
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "审阅页 / June-Promise-720p",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "f41246e9bd809799db0fa90fec1c0113fed4b5e40f92165816d4bc2b28202d04"
+  },
+  {
+    "path": "mobile-preview/base.mp4",
+    "size": [
+      1280,
+      720
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "审阅页 / base",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "bcc626192b5c88bf9857290e5c35a68438145acda9e3465dfebe2f30d3790a77"
+  },
+  {
+    "path": "mobile-preview/chalk.png",
+    "size": [
+      1536,
+      1536
+    ],
+    "origin": "letter.js 独立生成 1536×1536 字形图集",
+    "version": "A.1 r3",
+    "transparentPixels": true,
+    "role": "审阅页 / chalk",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "d5a2de3888f782160c805c3678541cb266c4922088c251fa8ed4c066085e0e48"
+  },
+  {
+    "path": "mobile-preview/clean.jpg",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "审阅页 / clean",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "478326de5114ddffd2a20485ddcdaa92a48f2f19e0ae2b9e619373631c29642d"
+  },
+  {
+    "path": "mobile-preview/still.jpg",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "审阅页 / still",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "57916fd1193d59c8d3e0e46b8150a31d81ae9cb75e3ff34b29be3f71b875ee27"
+  },
+  {
+    "path": "prior/June-Promise-1080p.mp4",
+    "size": [
+      1920,
+      1080
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": true,
+    "sha256": "5802221b02217aa6eeb09bc1873b49220554eccd0682638bafc48ba74c33ae5e"
+  },
+  {
+    "path": "releases/Breeze.jpg",
+    "size": [
+      1308,
+      1224
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "交付 / Breeze",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "fb956acb3a68d5c2eda52d8c542ae4e77cff047e0ccb81fe9d6e84f8a229d375"
+  },
+  {
+    "path": "releases/Compare.jpg",
+    "size": [
+      1000,
+      1384
+    ],
+    "origin": "新旧 1080p 实片原尺寸裁切并排",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "交付 / Compare",
+    "redrawn": "程序或合成",
+    "upscaled": true,
+    "sha256": "8eb7ceedbd07ac5effb34707771ab98a2641d2abb7b94991f7e578209c7f26a0"
+  },
+  {
+    "path": "releases/Compare.mp4",
+    "size": [
+      1000,
+      1384
+    ],
+    "origin": "新旧 1080p 实片原尺寸裁切并排",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "交付 / Compare",
+    "redrawn": "程序或合成",
+    "upscaled": true,
+    "sha256": "c194be27fae8ed53d9b6fd8e2f13cd63311934bc9acb1393a690e4ceafcb5522"
+  },
+  {
+    "path": "releases/Day-change.mp4",
+    "size": [
+      1280,
+      720
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "交付 / Day-change",
+    "redrawn": "程序或合成",
+    "upscaled": true,
+    "sha256": "1ec1216f11787a6d391662a039936b1b6e79fd8d7ed6d66ef3151a0247fe7d78"
+  },
+  {
+    "path": "releases/June-Promise-1080p.mp4",
+    "size": [
+      1920,
+      1080
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "交付 / June-Promise-1080p",
+    "redrawn": "程序或合成",
+    "upscaled": true,
+    "sha256": "dbc8e2ba56baf3bb596418f293c5672bdea5956d6727d384eb1ea88053d8e749"
+  },
+  {
+    "path": "releases/June-Promise-720p.mp4",
+    "size": [
+      1280,
+      720
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "交付 / June-Promise-720p",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "f41246e9bd809799db0fa90fec1c0113fed4b5e40f92165816d4bc2b28202d04"
+  },
+  {
+    "path": "releases/Still.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "交付 / Still",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "a122b2f024e52561832ad93ce14c6eeb5eccbceb3fa7fea40087c724eb14f484"
+  },
+  {
+    "path": "releases/UHD-proof.png",
+    "size": [
+      3840,
+      2160
+    ],
+    "origin": "1672×941 背景 Lanczos 放大，3840×2160 重新栅格化字形",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "交付 / UHD-proof",
+    "redrawn": "程序或合成",
+    "upscaled": true,
+    "sha256": "fd31d260a4a831e9e97c28a1434ed8f158e5daf2e7928a0dbbb89e72e8241b33"
+  },
+  {
+    "path": "releases/empty.mp4",
+    "size": [
+      1280,
+      720
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "交付 / empty",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "bcc626192b5c88bf9857290e5c35a68438145acda9e3465dfebe2f30d3790a77"
+  },
+  {
+    "path": "tests/next-day.jpg",
+    "size": [
+      1280,
+      720
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": true,
+    "sha256": "915dc4ce7c26341527fe82b5a2671dd66ff9113b5744f2bede554299c0ff6a8c"
+  },
+  {
+    "path": "tests/sample0.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "a122b2f024e52561832ad93ce14c6eeb5eccbceb3fa7fea40087c724eb14f484"
+  },
+  {
+    "path": "tests/sample120.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "c1f79da3540d61bca2c8b7a557d14ad10ca68ced823e6423dcd3a7445484cc63"
+  },
+  {
+    "path": "tests/sample143.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "e4416b3e7baa0f743850450c8083097aa170c38363028ad551b72689c6e4c7b2"
+  },
+  {
+    "path": "tests/sample161.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "4350d03d92efe0a2f8d26e43695a0378a24959d67993e54132d4b1f465b280ac"
+  },
+  {
+    "path": "tests/sample180.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "68c74d62416a9bce126b58ef0a793700ca2ec8b6d488843a6f8301c5b70f2797"
+  },
+  {
+    "path": "tests/sample225.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "bbb9ee03beb68609f11ba85b0b989a683781a0d17a7cc45720317109bdf13f00"
+  },
+  {
+    "path": "tests/sample270.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "b7480d67f00d0d8718ebf84fa0abe15d3039af028cf89353405c27d78b7fbed6"
+  },
+  {
+    "path": "tests/sample323.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "f534b039e9b858ab8158f78723e53c35bf460c0f5af7848f5e515e91ba9c5f94"
+  },
+  {
+    "path": "tests/sample370.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "d21f1dfa6ead1e976b39a157d0c5a914ddc00f67751a5c0d935dbdb604f3aef1"
+  },
+  {
+    "path": "tests/sample449.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "42204df91945ca68325b571f7f8efb2c9d774ee3837cb003ea0b10248122b15e"
+  },
+  {
+    "path": "tests/sample450.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "4a623f95b75e11779973be3493ee7d009359dcf839bdd62d258d560078ec3caa"
+  },
+  {
+    "path": "tests/sample60.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "cba3e3a373e4e39c7003cb2c027618d925c25a8fe215d341ff62604e9f128ce8"
+  },
+  {
+    "path": "tests/sample90.png",
+    "size": [
+      1672,
+      941
+    ],
+    "origin": "1672×941 派生原画与程序合成",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "e842509cad5c907f5bf1cd6cdb39a6a18b2a4874ea7514624400f3ec17ce6c00"
+  },
+  {
+    "path": "tests/screen-1280.jpg",
+    "size": [
+      1280,
+      1053
+    ],
+    "origin": "Chromium 视口截图",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "34a952276124a8465aeafda92a9c28dee2e1613546832bb5125d3859de51542a"
+  },
+  {
+    "path": "tests/screen-360.jpg",
+    "size": [
+      360,
+      740
+    ],
+    "origin": "Chromium 视口截图",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "358e9121e6acf4250862b59c060613f5aaa19180cd71d9a85ce75374b174c3df"
+  },
+  {
+    "path": "tests/screen-390.jpg",
+    "size": [
+      390,
+      844
+    ],
+    "origin": "Chromium 视口截图",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "a2cbaeea3ce9531c142ab25857beb9519859bf052409a83530a97f1acc7b8bf4"
+  },
+  {
+    "path": "tests/screen-844.jpg",
+    "size": [
+      844,
+      390
+    ],
+    "origin": "Chromium 视口截图",
+    "version": "A.1 r3",
+    "transparentPixels": false,
+    "role": "构图与动画检验帧",
+    "redrawn": "程序或合成",
+    "upscaled": false,
+    "sha256": "b692e40f3836c2329c7e918bd3bb6f9e5e9ae2c42f436f1c700ac63c3e969a5e"
+  }
+]

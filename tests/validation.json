@@ -1,0 +1,11 @@
+{
+  "days": 365,
+  "usno_events": 45,
+  "usno_max_s": 29.5,
+  "pyephem": "4.2",
+  "positions": 905,
+  "max_alt_deg": 0.009630293166161152,
+  "max_az_deg": 0.02043779344259633,
+  "events": 1448,
+  "max_crossing_s": 2.860046000001603
+}

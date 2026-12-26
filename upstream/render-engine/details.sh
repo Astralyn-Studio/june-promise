@@ -1,0 +1,4 @@
+#!/bin/bash
+set -eu -o pipefail
+cache/scene 2 0 450 | ffmpeg -v error -y -f rawvideo -framerate 30 -pixel_format rgb24 -video_size 1672x941 -i - -filter_complex_threads 1 -filter_complex "[0:v]split=3[a][b][c];[a]crop=428:596:0:8,scale=516:720:flags=lanczos,pad=522:720:0:0:color=0xece9df,setsar=1[l];[b]crop=906:298:419:222,scale=758:250:flags=lanczos,pad=758:256:0:0:color=0xece9df,setsar=1[t];[c]crop=676:414:370:526,scale=758:464:flags=lanczos,setsar=1[d];[t][d]vstack[r];[l][r]hstack,scale=1280:720:out_color_matrix=bt709:out_range=tv,format=yuv420p[wall]" -map '[wall]' -an -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:v libx264 -qp 14 -x264-params 'keyint=500:min-keyint=500:scenecut=0:ipratio=1:pbratio=1' -threads 2 -preset fast -movflags faststart releases/Day-change.mp4
+ffmpeg -v error -y -ss 8.5 -i releases/Day-change.mp4 -frames:v 1 tests/next-day.jpg
