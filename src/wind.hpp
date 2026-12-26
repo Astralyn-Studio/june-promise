@@ -22,9 +22,11 @@ struct Panel:Canvas {
  int page=0,hot=0,held=0,focus=0,edit=0,month=0,calMode=0;
  float mx=-1,my=-1,menuX=0,menuY=0;
  double t=0,u=0,enter=-1,finish=-1,changed=-1,hover=-1,since=-1,last=0,stamp=-1;
- bool touched=false,wasPreview=false,switching=false;
- double keepHour=-1;
- int keepDate=0;
+ bool touched=false;
+ std::vector<U> backdrop;
+ int cachedPage=0,cachedDate=0,cachedMinute=-1;
+ double cachedTime=-1;
+ std::map<int,std::pair<float,double>> knobs;
  int date=0,minute=0;
  sun::State pos{};sun::Day solar{0};std::array<float,241> track{};
  float twilight=0,dark=0;
@@ -58,11 +60,19 @@ struct Panel:Canvas {
   twilight=ease((13-pos.alt)/10);dark=ease((2-pos.alt)/10);
   s=app.pref.theme==1?day:app.pref.theme==2?night:between(between(day,sunset,twilight),night,dark);
   float nightMix=app.pref.theme==2?1:app.pref.theme==1?0:dark;
+  if(nightMix>.08f&&nightMix<.94f){
+   // Keep text legible while the panel passes through middle luminance.
+   bool low=nightMix>.56f;
+   s.ink=low?0xffffff:0x1c1422;s.sub=low?0xfff7ff:0x301d2c;
+   s.accent=low?0xffe7bc:0x542338;s.active=low?0xffdbac:0x762d38;
+   s.frost=blend(s.frost,low?0x10203d:0xfff8e6,.28f);
+   s.depth=.89;
+  }
   if(app.pref.contrast){s.sub=s.ink;s.depth=.965;}
   if(!app.pref.glass)s.depth=.966;
   detail=blend(s.ink,s.frost,.80);
   paper=blend(s.frost,white,app.pref.theme==2?.095f:.67f-.575f*nightMix);
-  fg=nightMix>.50?0x13223d:white;
+  fg=nightMix>.56?0x13223d:white;
  }
  int hit(float x,float y){
   for(auto it=hits.rbegin();it!=hits.rend();++it)
@@ -86,7 +96,14 @@ struct Panel:Canvas {
  }
  void toggle(int id,float x,float y,bool on){
   box(x,y-13,46,26,13,on?s.active:blend(s.frost,s.sub,.35));
-  dot(x+(on?33:13),y,10,white);
+  float target=on?1:0;
+  auto [it,newValue]=knobs.try_emplace(id,target,t);
+  auto& v=it->second;
+  if(v.first!=target){v={target,t};}
+  float k=app.pref.motion?ease((t-v.second)/.152f):1;
+  if(newValue){k=1;v.second=t-1;}
+  k=on?k:1-k;
+  dot(x+13+20*k,y,10,white);
   region(id,x-8,y-20,62,40);
  }
  void segment(int id,float x,float y,float w,std::vector<wstring> v,int idx,int start=-1){
@@ -141,7 +158,7 @@ struct Panel:Canvas {
  wstring event(double stamp){return hm(int(at(stamp)*1440+.5));}
  float curve(float alt){
   float v=sinf(alt*sun::rad)+.014538f;
-  return 258-(v<0?112.f:159.f)*v;
+  return 258-(v<0?70.f*tanhf(v*2.27f):159.f*v);
  }
  void arch(float X,float Y){
   // Sky from the accepted B study. Crossfade in solar altitude, independent of UI theme.
@@ -156,18 +173,18 @@ struct Panel:Canvas {
   });
   const float base=Y+258;
   for(int i=0;i<390;i+=9)line(X+i,base,X+i+4,base,white,.62,1);
-  float sunX=X+390*float(at(u)),sunY=Y+curve(pos.alt);
+  float sunX=X+362*float(at(u))+14,sunY=Y+curve(pos.alt);
   float dist=0;
   for(int j=1;j<=240;j++){
-   float x=X+(j-1)*1.625f,y=Y+curve(track[j-1]),b=Y+curve(track[j]);
+   float x=X+14+(j-1)*(362.f/240),y=Y+curve(track[j-1]),b=Y+curve(track[j]);
    bool elapsed=x<sunX&&y<=base;
    if(elapsed||fmodf(dist,9)<4.8){
-    line(x,y+1,x+1.63f,b+1,0x243850,.45,2.5);
-    line(x,y,x+1.63f,b,elapsed?0xffe8a5:white,.97,elapsed?2.3f:1.65f);
+    line(x,y+1,x+362.f/240,b+1,0x243850,.45,2.5);
+    line(x,y,x+362.f/240,b,elapsed?0xffe8a5:white,.97,elapsed?2.3f:1.65f);
    }
-   dist+=sqrtf(2.64f+sq(y-b));
+   dist+=sqrtf(2.275f+sq(y-b));
   }
-  for(double e:{solar.rise,solar.set}){dot(X+390*at(e),base,5,white);dot(X+390*at(e),base,3.5,0xffdc93);}
+  for(double e:{solar.rise,solar.set}){dot(X+14+362*at(e),base,5,white);dot(X+14+362*at(e),base,3.5,0xffdc93);}
   for(float y=sunY+16;y<Y+346;y+=5)line(sunX,y,sunX,y+1,white,.66,1);
   bool lit=pos.alt>=-.833;
   U light=lit?0xffdb61:0x9de7ff;
@@ -180,8 +197,8 @@ struct Panel:Canvas {
   wstring label=dateLabel(date);
   if(date%10000==621&&date/10000==2027)label+=L"　夏至";
   text(X+38,Y+445,label,16,white,0,0,.5);
-  float angle=app.pref.motion?(.023*sin(t*2.12)+.015*sin(t*3.37)+.042*exp(-3*(t-enter))*sin(7*(t-enter))):0;
-  sprite(5,X-27,Y-43,101,254.3,angle);
+
+
  }
  void timePage(){
   arch(244,205);
@@ -272,7 +289,14 @@ struct Panel:Canvas {
    box(1129,y-17,77,34,9,paper,.81);
    text(1167,y,format(i?L"%d":L"%d %%",value[i]),15.5,s.ink,.5);
   }
-  foot(!app.opt.target?L"128 天为排版示例，请按官方公布的日期填写":L"仅按上海自然日计数，开考时间作为备注，试映不改变天数");
+  wstring hint=L"按上海自然日计数，试映不改变天数";
+  if(!app.opt.target)hint=L"128 天为排版示例，请按官方公布的日期填写";
+  else if(app.pref.examTime>=0){
+   auto seconds=86400LL*dateSerial(app.opt.target)+app.pref.examTime*60-28800-std::time(nullptr);
+   hint=seconds<0?L"已到开考时刻，板书按上海自然日计数":
+    format(L"距开考 %d 天 %02d 时 %02d 分　·　板书按上海自然日计数",int(seconds/86400),int(seconds/3600%24),int(seconds/60%60));
+  }
+  foot(hint);
  }
  void environment(){
   text(234,207,L"教室环境",28,s.ink,0,2,1);text(1205,207,(app.previewDate?L"试映　":L"上海实时　")+hm(minute),15,s.sub,1);
@@ -312,10 +336,6 @@ struct Panel:Canvas {
  void secondary(){
   const wchar_t* title[]={L"显示与性能",L"常规设置",L"关于六月之约",L"天文数据"};
   text(234,207,title[page-4],28,s.ink,0,2,1);rule(234,240,972);
-  if(page>=6){
-   arch(244,251); // positioned by the subpage transform
-   return;
-  }
   photo(234,273,386,217);
   text(235,526,page==4?(app.display.rc?L"OpenGL　·　硬件兼容路径":L"GDI　·　软件兼容路径"):L"琉璃窗语　·　风铃",20,s.ink,0,2);
   text(235,567,page==4?format(L"窗口 %d × %d　　缩放 %u%%",app.w,app.h,app.dpi()*100/96):L"上海　·　东八区　　离线计算",16,s.sub);
@@ -382,23 +402,62 @@ struct Panel:Canvas {
  bool draw(double tm,double utc){
   if(!page)return false;
   if(finish>=0&&(!app.pref.motion||tm-finish>=.145)){
-   page=0;app.display.releasePanel();release();app.dirty=true;return false;
+   page=0;app.display.releasePanel();release();std::vector<U>().swap(backdrop);cachedPage=0;
+   app.dirty=true;return false;
   }
   auto v=fit(app.w,app.h);
   if(v.w<1||v.h<1)return false;
   start(app.picture,v.w,v.h,!app.pref.glass);
-  update(utc,tm);blur();hits.clear();
+  update(utc,tm);
   float k=app.pref.motion?ease((t-enter)/.19f)* (finish<0?1:1-ease((t-finish)/.145)):1;
   delta=(1-k)*8;
-  if(page==8)menu();
+  bool stable=k==1&&t-changed>.28&&t-hover>.18&&finish<0&&!held&&!edit&&!calMode&&!app.dirty;
+  bool reusable=stable&&(page==2||page==6||page==7);
+  bool cached=reusable&&cachedPage==page&&cachedMinute==minute&&cachedDate==date&&backdrop.size()==pixels.size()&&t-cachedTime<.94;
+  if(!cached){hits.clear();blur();}
+  if(page==8){pixels=background;menu();cachedPage=0;}
   else{
-   for(auto &p:pixels)p=Scaler::lerp(p,0x121a35,24+int(19*dark));
-   header();
-   if(app.pref.motion)delta+=5*(1-ease((t-changed)/.175));
-   if(page==1)board();else if(page==2)timePage();else if(page==3)environment();else if(page<=5)secondary();else details();
-   if(calMode){
-    hits.clear();glass(681,322,360,275,17,s.frost,s.shine,.986);
-    calendar(692,334,true);
+   int tint=24+int(19*dark);
+   int left=int(189*z),right=int(1251*z),top=int(77*z),bottom=int(733*z);
+   // Only the inside of a stationary window can be reused. The margins always
+   // sample the current frame, including the moving curtains and their shadows.
+   for(int y=0;y<H;y++){
+    U *src=background.data()+y*W,*dst=pixels.data()+y*W;
+    bool strip=cached&&y>=top&&y<bottom;
+    int guard=int(30*z);
+    if(strip){
+     int round=(y-top<guard||bottom-y<guard)?guard:0;
+     int l=left+round,r=right-round;
+     memcpy(dst+l,backdrop.data()+y*W+l,(r-l)*4);
+     for(int i=0;i<l;i++)dst[i]=Scaler::lerp(src[i],0x121a35,tint);
+     for(int i=r;i<W;i++)dst[i]=Scaler::lerp(src[i],0x121a35,tint);
+     if(round){memcpy(dst+left,backdrop.data()+y*W+left,guard*4);memcpy(dst+right-guard,backdrop.data()+y*W+right-guard,guard*4);}
+    }else for(int i=0;i<W;i++)dst[i]=Scaler::lerp(src[i],0x121a35,tint);
+   }
+   if(!cached){
+    header();
+    if(app.pref.motion)delta+=5*(1-ease((t-changed)/.175));
+    if(page==1)board();else if(page==2)timePage();else if(page==3)environment();else if(page<=5)secondary();else details();
+    if(calMode){
+     hits.clear();glass(681,322,360,275,17,s.frost,s.shine,.986);
+     calendar(692,334,true);
+    }
+    if(reusable){cachedPage=page;cachedMinute=minute;cachedDate=date;cachedTime=t;backdrop=pixels;}
+    else cachedPage=0;
+   }else{
+    // The outside feather of the shadow cannot be cached over moving artwork.
+    auto shade=[&](float x,float y,float w,float h){
+     area(x,y,w,h,[&](U&p,float a,float b){
+      float d=sdf(a+x-190,b+y-78,1060,654,23);
+      if(d>1&&d<47)p=blend(p,0x0e203f,.32f*sq(sat(1-d/47))*(b+y<78?.45f:1));
+     });
+    };
+    shade(142,30,1156,47);shade(142,733,1156,47);
+    shade(142,77,47,656);shade(1251,77,47,656);
+   }
+   if(page==2||page==6||page==7){
+    float angle=app.pref.motion?(.026*sin(t*2.12)+.016*sin(t*3.37)+.05*exp(-3*(t-enter))*sin(7*(t-enter))):0;
+    sprite(5,217,162,101,254.3,angle);
    }
   }
   if(!info.empty()&&t-since<2.15){

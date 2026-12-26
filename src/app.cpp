@@ -197,7 +197,7 @@ struct App{
    }
    if(quit)break;
    double t=now();
-   if(t-lastCalendar>=1){lastCalendar=t;calendar();}
+   if(t-lastCalendar>=1){lastCalendar=t;calendar();if(paused&&!previewDate)dirty=true;}
    bool visible=!IsIconic(win)&&w&&h;
    double next=pref.rate==30&&!paused?epoch+double(tick+1)/film->hz:lastDraw+1./pref.rate;
    bool motion=panelActive();
@@ -248,7 +248,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
  for(int i=1;i<argc;i++){
   wstring s=argv[i];if(s==L"--fullscreen")fullscreen=true;
   if(s.rfind(L"--preview=",0)==0){
-   int d=_wtoi(s.c_str()+10);if(dateSerial(d)>=0)app.previewDate=d;
+   int d=_wtoi(s.c_str()+10);if(d<30000000&&dateSerial(d)>=0)app.previewDate=d;
   }
   if(s.rfind(L"--hour=",0)==0)app.fixedHour=std::clamp(_wtof(s.c_str()+7),0.,23.999);
   if(s==L"--gdi")software=true;

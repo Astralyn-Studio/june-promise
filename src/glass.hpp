@@ -24,7 +24,8 @@ struct Sheet{
  struct Letter{int index=0;float step=0;};
  std::map<int,Letter> letters;
  Letter get(int c)const{
-  auto i=letters.find(c);return i==letters.end()?letters.at('?'):i->second;
+  auto i=letters.find(c);if(i!=letters.end())return i->second;
+  auto fallback=letters.find('?');return fallback==letters.end()?Letter{0,32}:fallback->second;
  }
  U rgb(float x,float y)const{
   x=clamp(x,0.f,w-1.001f);y=clamp(y,0.f,h-1.001f);
@@ -55,7 +56,7 @@ struct Canvas{
     for(int i=0;i<count;i++){int code=word();a.letters[code]={i,word()/100.f};}
   }
  }
- void release(){background={};pixels={};std::vector<U>().swap(background);std::vector<U>().swap(pixels);resize=Scaler{};W=H=0;room=nullptr;}
+ void release(){std::vector<U>().swap(background);std::vector<U>().swap(pixels);resize=Scaler{};W=H=0;room=nullptr;}
  void start(const Bytes& picture,int width,int height,bool lite){
   load();room=(const U*)picture.data();
   int w=min(width,lite?1600:3840),h=max(1,int(w*height/double(max(width,1))+.5));
@@ -65,7 +66,7 @@ struct Canvas{
   resize.sample(picture,1672,941,W,H,first,[&](int x,int y,int a,int b,const void* src){
    for(int j=0;j<b;j++)memcpy(background.data()+(y+j)*W+x,(const U*)src+j*a,a*4);
   });
-  pixels=background;delta=0;alpha=1;
+  pixels.resize(background.size());delta=0;alpha=1;
  }
  template<class F> void area(float x,float y,float w,float h,F f){
   int l=max(0,int(x*z)),r=min(W,int(ceilf((x+w)*z)));
@@ -100,12 +101,18 @@ struct Canvas{
  void mask(const Sheet&s,int sx,int sy,int d,float x,float y,float size,U c,float opacity){
   float k=d/size;
   area(x,y,size,size,[&](U&p,float u,float v){
-   float a=clamp(u*k-.5f,0.f,d-1.001f),b=clamp(v*k-.5f,0.f,d-1.001f);
-   int i=int(a),j=int(b);
-   auto q=s.addr+(sy+j)*s.w+sx+i;
-   a-=i;b-=j;
-   float t=(1-a)*q[0]+a*q[1],m=(1-a)*q[s.w]+a*q[s.w+1];
-   if(t+m>0)p=blend(p,c,(t+(m-t)*b)*(opacity/255));
+   auto sample=[&](float a,float b){
+    a=clamp(a,0.f,d-1.001f);b=clamp(b,0.f,d-1.001f);
+    int i=int(a),j=int(b);
+    auto q=s.addr+(sy+j)*s.w+sx+i;
+    a-=i;b-=j;
+    float t=(1-a)*q[0]+a*q[1],m=(1-a)*q[s.w]+a*q[s.w+1];
+    return t+(m-t)*b;
+   };
+   const float a=u*k-.5f,b=v*k-.5f,h=k*.234f/z;
+   float strength=h<.375f?sample(a,b):
+    .25f*(sample(a-h,b-h)+sample(a+h,b-h)+sample(a-h,b+h)+sample(a+h,b+h));
+   if(strength>0)p=blend(p,c,strength*(opacity/255));
   });
  }
  void icon(int n,float x,float y,float s,U c,float a=1){mask(art[3],n%8*80,n/8*80,80,x-s/2,y-s/2,s,c,a);}

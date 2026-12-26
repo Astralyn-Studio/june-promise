@@ -22,7 +22,7 @@ await p.evaluate(async({letters,icons,logo,chime,campus})=>{
  window.make=async(which,i)=>{
  let advance=[];
  if(which==='font'){
-   let chars=i===0?letters:i===1?'0123456789:.-+°/ %':letters;
+   let chars=i===0?letters:i===1?'0123456789:.-+°/ %|?':letters;
    let size=i===1?176:64,d=size+16;
    start(d*16,Math.ceil(chars.length/16)*d);
    ctx.font=(i===2?'bold ':'')+size+'px '+(i===0?'"Liberation Sans","Noto Sans CJK SC"':'"Liberation Serif","Noto Serif CJK SC"');

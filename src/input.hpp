@@ -3,7 +3,7 @@ namespace bell {
 void pin(int date,int minute){app.switchScene(date,clamp(minute,0,1439)/60.);}
 void advance(int n){
  int m=ui.month;
- int tick=clamp(m/100*12+m%100-1+n,1970*12,9999*12+11);
+ int tick=clamp(m/100*12+m%100-1+n,1970*12,(ui.calMode?2999:9999)*12+11);
  ui.month=tick/12*100+tick%12+1;
 }
 void boardDirty(){app.calendar(true);ui.touched=true;}
@@ -33,7 +33,7 @@ bool applyInput(){
  int n=_wtoi(s.c_str());
  bool ok=false;
  if(id==Date||id==First){
-  ok=s.size()==8&&dateSerial(n)>=0;
+  ok=s.size()==8&&dateSerial(n)>=0&&(id==First||n<30000000);
   if(ok){
    if(id==First){app.opt.target=n;boardDirty();}else pin(n,ui.minute);
    ui.month=n/100;ui.calMode=0;
@@ -62,7 +62,7 @@ void invoke(int id){
  if(ui.calMode&&!(id>=Prev&&id<=NextYear)){
   ui.calMode=ui.edit=0;ui.typed.clear();return;
  }
- if(id==Close){ui.close();return;}
+ if(id==Close){if(applyInput())ui.close();return;}
  if(!applyInput())return;
  if(id>=1&&id<=7){ui.go(id);return;}
  if(id>=Prev&&id<=NextYear){int d[]={-1,1,-12,12};advance(d[id-Prev]);return;}
@@ -127,7 +127,7 @@ void key(int k){
   else if(ui.page)ui.close(true);else if(app.full)app.fullscreen();
   return;
  }
- if(ui.page&&ui.edit){
+ if(ui.page&&ui.edit&&k!=VK_F11){
   if(k==VK_RETURN){applyInput();return;}
   if(k==VK_BACK){if(!ui.typed.empty())ui.typed.pop_back();return;}
   if(k=='A'&&(GetKeyState(VK_CONTROL)&0x8000)){ui.typed.clear();return;}
