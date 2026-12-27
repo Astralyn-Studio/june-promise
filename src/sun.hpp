@@ -4,7 +4,7 @@
 // NOAA GML solar calculator equations (Meeus). UTC seconds; geometric altitude.
 // Shanghai, level horizon, standard upper limb+refraction event altitude -0.833°.
 namespace sun {
-constexpr double rad=0.017453292519943295, lat=31.2304,lon=121.4737,zone=8;
+constexpr double rad=0.017453292519943295,zone=8; inline double lat=31.23995,lon=121.50094;
 inline double cycle(double x,double range){return x-range*std::floor(x/range);}
 struct State {double dec,eot,ha,alt,az;};
 inline State position(double utc){
