@@ -5,17 +5,16 @@ inline void hands(Bytes& out,double utc,const Sky& sky){
  double mins=sun::cycle(utc/60.+480.,720.);
  float mh=float(mins*2*3.141592653589793/60),hh=mh/12;
  float sx[2]={sinf(hh),sinf(mh)},sy[2]={-cosf(hh),-cosf(mh)};
- for(int y=149;y<206;y++)for(int x=1057;x<1115;x++){
-  float dx=x-1085.2f,dy=y-177.2f;
-  float dist=sqrtf(dx*dx+dy*dy);if(dist>28.6f)continue;
+ auto paper=read(&out[4*(193*W+1095)]);
+ for(int y=146;y<213;y++)for(int x=1050;x<1117;x++){
+  float dx=x-1083.2f,dy=y-179.2f;
+  float dist=sqrtf(dx*dx+dy*dy);if(dist>32.f)continue;
   uint8_t* p=&out[4*(y*W+x)];
   C c=read(p);
-  float old=sm(28.1f,25.2f,dist)*sm(6,1.9f,std::abs(dy+.63f*std::abs(dx)));
+  float old=sm(32.f,29.f,dist);
   if(dist<5)old=1;
   if(old>0){
-   auto plate=read(&out[4*((177+int(dist*.70))*W+1085)]);
-   if(dist<8)plate=read(&out[4*(187*W+1085)]);
-   c=mix(c,plate,old);
+   c=mix(c,paper,old);
   }
   for(int i=0;i<2;i++){
    float len=dx*sx[i]+dy*sy[i],w=std::abs(dx*sy[i]-dy*sx[i]);

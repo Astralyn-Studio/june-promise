@@ -53,6 +53,9 @@ struct Stage:RoomModel{
   }
   });
   plateau=kind;prevLamp=s.lamp;
+  project(s);
+ }
+ void project(const Sky& s){
   rays.clear();
   if(s.direct>0)for(auto q:surfaces){
    float u=q.z+q.x*s.along,v=q.height+q.x*s.down;

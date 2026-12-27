@@ -3,5 +3,5 @@
 .global artwork
 .global artwork_end
 artwork:
-.incbin "build/solar.jpf"
+.incbin "build/pudong.bin"
 artwork_end:

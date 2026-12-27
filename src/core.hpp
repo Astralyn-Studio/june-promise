@@ -13,7 +13,7 @@ struct Block { const uint8_t* data; size_t count; };
 struct Film {
  int width,height,frames,hz,stride,tile,index=-1;
  std::vector<Block> chunks;
- Bytes atlas,base,pixels,plate;
+ Bytes atlas,base,pixels,plate,nightKey,goldKey;
  static void unpack(Block b,Bytes& out){
   if(ZSTD_decompress(out.data(),out.size(),b.data,b.count)!=out.size())throw std::runtime_error("Frame checksum or size");
  }
@@ -22,7 +22,16 @@ struct Film {
    uint32_t n;memcpy(&n,data,4);data+=4;size-=4;return n;};
   auto block=[&](){uint32_t n=next();if(!n||n>size)throw std::runtime_error("Short block");
    Block b{data,n};size-=n;data+=n;return b;};
-  if(next()!=0x32504a)throw std::runtime_error("Format");
+  auto version=next();
+  if(version==0x3534504a){
+   width=1672;height=941;tile=1536;hz=30;frames=1;index=0;stride=1;
+   for(auto q:{&atlas,&plate,&base,&nightKey,&goldKey}){
+    q->resize(4*(q==&atlas?tile*tile:q==&base?384*576:width*height));unpack(block(),*q);
+   }
+   if(size)throw std::runtime_error("Trailing asset data");
+   return;
+  }
+  if(version!=0x32504a)throw std::runtime_error("Format");
   width=next();height=next();frames=next();hz=next();stride=next();tile=next();
   if(width<1||width>7680||height<1||height>4320||frames<1||frames>36000||hz<1||hz>120||stride<1||tile!=1536)
    throw std::runtime_error("Geometry");
