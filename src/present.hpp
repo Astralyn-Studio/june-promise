@@ -39,7 +39,18 @@ struct Presenter {
  GLuint panel=0;int pw=0,ph=0;
  void releasePanel(){
   if(rc&&panel)glDeleteTextures(1,&panel);
-  panel=0;pw=ph=0;
+  panel=0;pw=ph=0;std::vector<uint32_t>().swap(patch);
+ }
+ std::vector<uint32_t> patch;
+ void refresh(const uint32_t* data,int w,int h,const std::vector<june::View>& updates){
+  for(const auto& r:updates){
+   if(!r.w||!r.h)continue;
+   patch.resize(r.w*r.h);
+   for(int i=0;i<r.h;i++)memcpy(patch.data()+i*r.w,data+(r.y+i)*w+r.x,r.w*4);
+   bitmap.bmiHeader.biWidth=r.w;bitmap.bmiHeader.biHeight=-r.h;
+   SetDIBitsToDevice(dc,r.x,r.y,r.w,r.h,0,0,0,r.h,patch.data(),&bitmap,DIB_RGB_COLORS);
+  }
+  (void)h;
  }
  void composite(const uint32_t* data,int a,int b,int w,int h){
   auto v=june::fit(w,h);

@@ -38,6 +38,7 @@ struct Canvas{
  Bytes data;Sheet art[9];
  std::vector<U> background,pixels;
  Scaler resize;
+ std::vector<View> dirtyTiles;
  float z=1,delta=0,alpha=1;
  int W=0,H=0;
  const U* room=nullptr;
@@ -62,8 +63,9 @@ struct Canvas{
   int w=min(width,lite?1600:3840),h=max(1,int(w*height/double(max(width,1))+.5));
   bool first=W!=w||H!=h;
   W=w;H=h;z=W/1440.f;
-  background.resize(W*H);
+  background.resize(W*H);dirtyTiles.clear();
   resize.sample(picture,1672,941,W,H,first,[&](int x,int y,int a,int b,const void* src){
+   dirtyTiles.push_back({x,y,a,b});
    for(int j=0;j<b;j++)memcpy(background.data()+(y+j)*W+x,(const U*)src+j*a,a*4);
   });
   pixels.resize(background.size());delta=0;alpha=1;

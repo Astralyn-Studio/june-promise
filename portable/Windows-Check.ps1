@@ -2,7 +2,7 @@
 param([ValidateRange(10,600)][int]$Seconds=60,[switch]$GDI)
 $ErrorActionPreference = "Stop"
 if (Get-Process -Name JunePromise -ErrorAction SilentlyContinue) {throw "Exit JunePromise before measuring."}
-$dest = Join-Path $env:LOCALAPPDATA ("JunePromise-SolarP2\Checks\" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+$dest = Join-Path $env:LOCALAPPDATA ("JunePromise-Windbell\Checks\" + (Get-Date -Format "yyyyMMdd-HHmmss"))
 New-Item -ItemType Directory -Path $dest -Force | Out-Null
 $exe = Join-Path $PSScriptRoot "JunePromise.exe"
 $opts = @("--fullscreen","--bench=$Seconds")

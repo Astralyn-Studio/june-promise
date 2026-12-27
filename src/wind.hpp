@@ -24,6 +24,7 @@ struct Panel:Canvas {
  double t=0,u=0,enter=-1,finish=-1,changed=-1,hover=-1,since=-1,last=0,stamp=-1;
  bool touched=false;
  std::vector<U> backdrop;
+ int savedW=0,savedH=0;
  int cachedPage=0,cachedDate=0,cachedMinute=-1;
  double cachedTime=-1;
  std::map<int,std::pair<float,double>> knobs;
@@ -412,29 +413,17 @@ struct Panel:Canvas {
   float k=app.pref.motion?ease((t-enter)/.19f)* (finish<0?1:1-ease((t-finish)/.145)):1;
   delta=(1-k)*8;
   bool stable=k==1&&t-changed>.28&&t-hover>.18&&finish<0&&!held&&!edit&&!calMode&&!app.dirty;
-  bool reusable=stable&&(page==2||page==6||page==7);
-  bool cached=reusable&&cachedPage==page&&cachedMinute==minute&&cachedDate==date&&backdrop.size()==pixels.size()&&t-cachedTime<.94;
+  bool reusable=stable&&(page==2||page==6||page==7)&&t-since>2.25;
+  // A fixed trial can keep its glass until the next user input. Live data
+  // invalidates by clock, trial day and illumination changes instead.
+  bool pinned=app.previewDate&&(app.fixedHour>=0||app.paused);
+  bool cached=reusable&&cachedPage==page&&cachedMinute==minute&&cachedDate==date&&savedW==W&&savedH==H&&(pinned||t-cachedTime<1.45);
   if(!cached){hits.clear();blur();}
   if(page==8){pixels=background;menu();cachedPage=0;}
   else{
    int tint=24+int(19*dark);
-   int left=int(189*z),right=int(1251*z),top=int(77*z),bottom=int(733*z);
-   // Only the inside of a stationary window can be reused. The margins always
-   // sample the current frame, including the moving curtains and their shadows.
-   for(int y=0;y<H;y++){
-    U *src=background.data()+y*W,*dst=pixels.data()+y*W;
-    bool strip=cached&&y>=top&&y<bottom;
-    int guard=int(30*z);
-    if(strip){
-     int round=(y-top<guard||bottom-y<guard)?guard:0;
-     int l=left+round,r=right-round;
-     memcpy(dst+l,backdrop.data()+y*W+l,(r-l)*4);
-     for(int i=0;i<l;i++)dst[i]=Scaler::lerp(src[i],0x121a35,tint);
-     for(int i=r;i<W;i++)dst[i]=Scaler::lerp(src[i],0x121a35,tint);
-     if(round){memcpy(dst+left,backdrop.data()+y*W+left,guard*4);memcpy(dst+right-guard,backdrop.data()+y*W+right-guard,guard*4);}
-    }else for(int i=0;i<W;i++)dst[i]=Scaler::lerp(src[i],0x121a35,tint);
-   }
    if(!cached){
+    for(size_t i=0;i<pixels.size();i++)pixels[i]=Scaler::lerp(background[i],0x121a35,tint);
     header();
     if(app.pref.motion)delta+=5*(1-ease((t-changed)/.175));
     if(page==1)board();else if(page==2)timePage();else if(page==3)environment();else if(page<=5)secondary();else details();
@@ -442,18 +431,38 @@ struct Panel:Canvas {
      hits.clear();glass(681,322,360,275,17,s.frost,s.shine,.986);
      calendar(692,334,true);
     }
-    if(reusable){cachedPage=page;cachedMinute=minute;cachedDate=date;cachedTime=t;backdrop=pixels;}
-    else cachedPage=0;
+    if(reusable){
+     cachedPage=page;cachedMinute=minute;cachedDate=date;cachedTime=t;savedW=W;savedH=H;
+     int l=int(194*z),r=int(342*z),top=int(160*z),bot=int(425*z);
+     backdrop.resize((r-l)*(bot-top));
+     for(int j=top;j<bot;j++)memcpy(backdrop.data()+(j-top)*(r-l),pixels.data()+j*W+l,4*(r-l));
+    }else cachedPage=0;
    }else{
-    // The outside feather of the shadow cannot be cached over moving artwork.
-    auto shade=[&](float x,float y,float w,float h){
-     area(x,y,w,h,[&](U&p,float a,float b){
-      float d=sdf(a+x-190,b+y-78,1060,654,23);
-      if(d>1&&d<47)p=blend(p,0x0e203f,.32f*sq(sat(1-d/47))*(b+y<78?.45f:1));
-     });
-    };
-    shade(142,30,1156,47);shade(142,733,1156,47);
-    shade(142,77,47,656);shade(1251,77,47,656);
+    // P2 bilinear sampling returns exact change rectangles. Skip the solid
+    // interior. Re-shade live wallpaper in the glass shadow and outside it.
+    size_t written=0;
+    float inv=1/z;
+    for(const auto q:dirtyTiles){
+     if(q.x>=215*z&&q.x+q.w<=1225*z&&q.y>=79*z&&q.y+q.h<=731*z)continue;
+     for(int j=q.y;j<q.y+q.h;j++){
+      float y=(j+.5f)*inv;
+      for(int i=q.x;i<q.x+q.w;i++){
+       float x=(i+.5f)*inv;
+       U p=Scaler::lerp(background[j*W+i],0x121a35,tint);
+       if(x>142&&x<1298&&y>30&&y<780){
+        float d=sdf(x-190,y-78,1060,654,23);
+        if(d<=1)continue;
+        if(d<47)p=blend(p,0x0e203f,.32f*sq(1-d/47)*(y<78?.45f:1.f));
+       }
+       pixels[j*W+i]=p;
+      }
+     }
+     dirtyTiles[written++]=q;
+    }
+    dirtyTiles.resize(written);
+    int l=int(194*z),r=int(342*z),top=int(160*z),bot=int(425*z);
+    for(int j=top;j<bot;j++)memcpy(pixels.data()+j*W+l,backdrop.data()+(j-top)*(r-l),4*(r-l));
+    dirtyTiles.push_back({l,top,r-l,bot-top});
    }
    if(page==2||page==6||page==7){
     float angle=app.pref.motion?(.026*sin(t*2.12)+.016*sin(t*3.37)+.05*exp(-3*(t-enter))*sin(7*(t-enter))):0;
@@ -465,7 +474,10 @@ struct Panel:Canvas {
    box(538,y-22,364,44,19,0x17283e,.93);text(720,y,info,16,white,.5);
   }
   if(k<1)for(size_t j=0;j<pixels.size();j++)pixels[j]=blend(background[j],pixels[j],k);
-  app.display.composite(pixels.data(),W,H,app.w,app.h);return true;
+  if(cached&&!app.display.rc&&W==app.w&&H==app.h)
+   app.display.refresh(pixels.data(),W,H,dirtyTiles);
+  else app.display.composite(pixels.data(),W,H,app.w,app.h);
+  return true;
  }
 } ui;
 } // namespace bell
