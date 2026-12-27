@@ -11,12 +11,13 @@
 #include <cstdio>
 #include <memory>
 #include "present.hpp"
-#include "lighting.hpp"
+#include "pudong.hpp"
+#include "sync.hpp"
 using namespace june;
 using std::wstring;
 extern "C" const uint8_t artwork[], artwork_end[];
 constexpr wchar_t title[]=L"六月之约";
-constexpr wchar_t className[]=L"JunePromiseWindbell";
+constexpr wchar_t className[]=L"JunePromisePudong";
 double now(){
  static double scale=[](){LARGE_INTEGER f;QueryPerformanceFrequency(&f);return 1./f.QuadPart;}();
  LARGE_INTEGER q;QueryPerformanceCounter(&q);return q.QuadPart*scale;
@@ -70,13 +71,26 @@ struct App{
  Chalk ink,old;Bytes picture;
  int shown=-1,w=0,h=0;
  Options opt; Preferences pref;
+ meteo::Settings weather;
+ meteo::Station station;
+ int trial=0;bool offline=false;
+ void synchronize(bool refresh=false){
+  sun::lat=weather.place.lat/1e5;sun::lon=weather.place.lon/1e5;
+  if(scene)scene->last=-1e14;
+  station.set(weather,refresh);
+ }
+ meteo::Sample current(){
+  if(trial)return meteo::trial(trial);
+  auto data=station.get().sample;
+  return weather.live&&data.fresh(time(nullptr))?data:meteo::Sample{};
+ }
  wstring directory,config;
  WINDOWPLACEMENT placement{sizeof(WINDOWPLACEMENT),0,0,{},{},{}};
  bool full=false,paused=false,dirty=true,autoTest=false,quit=false;
  double epoch=0,stopTime=0,transition=-5,lastCalendar=-2;
  long long tick=-1;
  Stats stats;
- std::unique_ptr<light::Stage> scene;
+ std::unique_ptr<light::Atmosphere> scene;
  int bearing=180,lamps=0,previewDate=0;
  double previewStart=0,fixedHour=-1;
  double instant(double t)const{
@@ -100,7 +114,9 @@ struct App{
   wstring previous=directory+L"\\settings.ini";
   auto p2=directory+L"-SolarP2\\settings.ini";
   if(GetFileAttributesW(p2.c_str())!=INVALID_FILE_ATTRIBUTES)previous=p2;
-  directory+=L"-Windbell";
+  auto oldConfig=directory+L"-Windbell\\settings.ini";
+  if(GetFileAttributesW(oldConfig.c_str())!=INVALID_FILE_ATTRIBUTES)previous=oldConfig;
+  directory+=L"-Pudong";
   CreateDirectoryW(directory.c_str(),nullptr);
   config=directory+L"\\settings.ini";
   wstring use=GetFileAttributesW(config.c_str())==INVALID_FILE_ATTRIBUTES?previous:config;
@@ -108,10 +124,14 @@ struct App{
   lamps=std::clamp(int(GetPrivateProfileIntW(L"solar",L"lamps",0,use.c_str())),0,2);
   auto get=[&](const wchar_t* key,int def){return int(GetPrivateProfileIntW(L"board",key,def,use.c_str()));};
   opt.target=get(L"date",0);if(dateSerial(opt.target)<0)opt.target=0;
-  opt.scale=std::clamp(get(L"scale",100),84,103);opt.dx=std::clamp(get(L"x",0),-22,22);
+  opt.scale=std::clamp(get(L"scale",92),84,103);opt.dx=std::clamp(get(L"x",0),-22,22);
   opt.dy=std::clamp(get(L"y",0),-6,6);opt.visible=get(L"visible",1)!=0;
   auto ui=[&](const wchar_t*k,int d,int lo=0,int hi=1){return std::clamp(int(GetPrivateProfileIntW(L"wind",k,d,use.c_str())),lo,hi);};
   pref={ui(L"theme",0,0,2),ui(L"motion",1),ui(L"rate",30,15,30),ui(L"glass",1),ui(L"fade",1),ui(L"contrast",0),ui(L"examTime",-1,-1,1439),ui(L"startFull",0)};
+  weather={{ui(L"lat",3123995,-8900000,8900000),ui(L"lon",12150094,-18000000,18000000)},ui(L"weather",1),ui(L"drops",1),ui(L"flash",0),ui(L"power",100,0,200),ui(L"open",1)};
+  if(offline)weather.live=0;
+  synchronize();
+  station.start(directory,weather);
   if(pref.rate!=15&&pref.rate!=24)pref.rate=30;
  }
  bool save(Options o){
@@ -120,14 +140,15 @@ struct App{
   int n=fprintf(f,"[board]\r\ndate=%d\r\nscale=%d\r\nx=%d\r\ny=%d\r\nvisible=%d\r\n",o.target,o.scale,o.dx,o.dy,o.visible);
   int env=fprintf(f,"[solar]\r\nbearing=%d\r\nlamps=%d\r\n",bearing,lamps);
   int extra=fprintf(f,"[wind]\r\ntheme=%d\r\nmotion=%d\r\nrate=%d\r\nglass=%d\r\nfade=%d\r\ncontrast=%d\r\nexamTime=%d\r\nstartFull=%d\r\n",pref.theme,pref.motion,pref.rate,pref.glass,pref.fade,pref.contrast,pref.examTime,pref.startFull);
-  if(fclose(f)||n<=0||env<=0||extra<=0)return false;
+  int climate=fprintf(f,"lat=%d\r\nlon=%d\r\nweather=%d\r\ndrops=%d\r\nflash=%d\r\npower=%d\r\nopen=%d\r\n",weather.place.lat,weather.place.lon,weather.live,weather.drops,weather.flash,weather.power,weather.open);
+  if(fclose(f)||climate<=0||n<=0||env<=0||extra<=0)return false;
   CopyFileW(config.c_str(),(config+L".bak").c_str(),FALSE);
   return MoveFileExW(tmp.c_str(),config.c_str(),MOVEFILE_WRITE_THROUGH|MOVEFILE_REPLACE_EXISTING);
  }
  void caption(){
   wstring s=title;
   s+=previewDate?L"   ·   昼夜试映   ":L"   ·   上海实时   ";
-  s+=L"T 光照    F7 天文";
+  s+=L"T 光照    W 天气    F7 天文";
   if(!opt.visible)s+=L"   ·   净板";
   else if(!opt.target)s+=L"   ·   演示 128 天，按 S 设置考试日期";
   else s+=L"   ·   上海时间   "+std::to_wstring(shown)+L" 天";
@@ -169,7 +190,9 @@ struct App{
   long long step=(long long)(std::max(0.,(paused?stopTime:t)-epoch)*film->hz);
   int skipped=tick<0?0:int(std::max(0LL,step-tick-1));tick=step;
   double utc=instant(paused?stopTime:t);
-  auto sky=scene->render(*film,picture,utc,bearing,lamps,int(tick%film->frames));
+  scene->force=.01f*weather.power;scene->open=weather.open;scene->flash=weather.flash;scene->water=weather.drops;
+  float dt=paused?0.f:float(std::clamp(t-lastDraw,0.,.10));
+  auto sky=scene->frame(*film,picture,utc,bearing,lamps,current(),dt,trial?1.65f:22.f);
   float opacity=.79f+.21f*sky.light+.11f*sky.lamp;
   float a=std::clamp(float((t-transition)/.8),0.f,1.f);
   a=a*a*(3-2*a);
@@ -222,7 +245,7 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM a,LPARAM b){
   if(app.full)app.bounds();else SetWindowPos(h,nullptr,r->left,r->top,r->right-r->left,r->bottom-r->top,SWP_NOZORDER|SWP_NOACTIVATE);
   app.dirty=true;return 0;}
  case WM_DISPLAYCHANGE:if(app.full)app.bounds();app.dirty=true;return 0;
- case WM_TIMECHANGE:case WM_POWERBROADCAST:app.lastCalendar=-2;app.dirty=true;return TRUE;
+ case WM_TIMECHANGE:case WM_POWERBROADCAST:app.synchronize(true);app.lastCalendar=-2;app.dirty=true;return TRUE;
  case WM_ERASEBKGND:return 1;
  case WM_PAINT:{PAINTSTRUCT ps;BeginPaint(h,&ps);EndPaint(h,&ps);app.dirty=true;return 0;}
  case WM_MOUSEMOVE:case WM_LBUTTONDOWN:case WM_LBUTTONUP:case WM_LBUTTONDBLCLK:
@@ -251,12 +274,14 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
    int d=_wtoi(s.c_str()+10);if(d<30000000&&dateSerial(d)>=0)app.previewDate=d;
   }
   if(s.rfind(L"--hour=",0)==0)app.fixedHour=std::clamp(_wtof(s.c_str()+7),0.,23.999);
+  if(s==L"--offline")app.offline=true;
+  if(s.rfind(L"--weather=",0)==0)app.trial=std::clamp(_wtoi(s.c_str()+10),0,9);
   if(s==L"--gdi")software=true;
   if(s.rfind(L"--bench=",0)==0)seconds=std::clamp(_wtoi(s.c_str()+8),3,3600);
   if(s.rfind(L"--size=",0)==0)swscanf(s.c_str()+7,L"%dx%d",&width,&height);
  }
  LocalFree(argv);
- HANDLE instanceLock=CreateMutexW(nullptr,FALSE,L"Local\\JunePromise-Windbell");
+ HANDLE instanceLock=CreateMutexW(nullptr,FALSE,L"Local\\JunePromise-Pudong");
  if(instanceLock&&GetLastError()==ERROR_ALREADY_EXISTS){
   auto prev=FindWindowW(className,nullptr);
   if(prev){if(IsIconic(prev))ShowWindow(prev,SW_RESTORE);SetForegroundWindow(prev);}
@@ -278,7 +303,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
   SetWindowPos(app.win,nullptr,0,0,ww+width-c.right,wh+height-c.bottom,SWP_NOMOVE|SWP_NOZORDER);
   app.display.setup(app.win,app.film->width,app.film->height,software);
   if(seconds){app.autoTest=true;app.stats.begin(seconds);}
-  app.scene=std::make_unique<light::Stage>(*app.film);app.previewStart=now();
+  app.scene=std::make_unique<light::Atmosphere>(*app.film);app.previewStart=now();
   app.calendar();app.render(now());ShowWindow(app.win,SW_SHOW);if(fullscreen||app.pref.startFull)app.fullscreen();
   timeBeginPeriod(1);app.run();timeEndPeriod(1);
  }catch(const std::exception&){

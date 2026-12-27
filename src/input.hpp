@@ -30,6 +30,12 @@ bool applyInput(){
   if(id==Exam){app.pref.examTime=-1;ui.touched=true;}
   ui.edit=0;return true;
  }
+ if(id==214||id==215){
+  wchar_t* end=nullptr;double v=wcstod(s.c_str(),&end);
+  if(end==s.c_str()||*end||!std::isfinite(v)||fabs(v)>(id==214?89:180)){ui.say(L"请检查经纬度");return false;}
+  (id==214?app.weather.place.lat:app.weather.place.lon)=int(round(v*1e5));
+  ui.edit=0;ui.touched=true;ui.typed.clear();app.synchronize();return true;
+ }
  int n=_wtoi(s.c_str());
  bool ok=false;
  if(id==Date||id==First){
@@ -64,6 +70,22 @@ void invoke(int id){
  }
  if(id==Close){if(applyInput())ui.close();return;}
  if(!applyInput())return;
+ if(id==200||id==201){ui.go(id==200?9:3);return;}
+ if(id==214||id==215){ui.edit=id;ui.typed.clear();return;}
+ if(id>=202|| (id==Reset&&ui.page==9)){
+  auto &w=app.weather;
+  if(id==Reset){w={};app.trial=0;}
+  if(id==202&&!w.live){ui.say(L"请先开启天气同步");return;}
+  if(id==203){app.trial=0;w.live=1;app.switchScene(0);}
+  if(id==204)w.live=!w.live;
+  if(id>=210&&id<=213)w.place=meteo::locations[id-210];
+  if(id>=220&&id<=229)app.trial=id-220;
+  if(id>=230&&id<=232)w.power=(id-229)*50;
+  if(id==233)w.open=!w.open;
+  if(id==234)w.drops=!w.drops;
+  if(id==235)w.flash=!w.flash;
+  app.synchronize(id==202||id==203);ui.touched=true;return;
+ }
  if(id>=1&&id<=7){ui.go(id);return;}
  if(id>=Prev&&id<=NextYear){int d[]={-1,1,-12,12};advance(d[id-Prev]);return;}
  if(id>=Menu&&id<Menu+8){
@@ -156,7 +178,8 @@ void key(int k){
  case 'T':ui.go(2);break;
  case 'S':ui.go(1);break;
  case VK_F7:ui.go(7);break;
- case 'R':app.switchScene(0);break;
+ case 'W':ui.go(9);break;
+ case 'R':app.trial=0;app.switchScene(0);break;
  case '1':case '2':case '3':app.switchScene(k=='1'?20270101:k=='2'?20270321:20270621);break;
  case VK_SPACE:app.pause(!app.paused);break;
  case VK_F8:if(!app.stats.active){app.pause(false);invoke(Sample);}break;
@@ -169,6 +192,10 @@ bool message(HWND h,UINT m,WPARAM a,LPARAM b){
   return true;
  }
  if(m==WM_CHAR){
+  if(ui.edit==214||ui.edit==215){
+   if((a==L'-'||a==L'.'||(a>=L'0'&&a<=L'9'))&&ui.typed.size()<10){ui.typed+=wchar_t(a);app.dirty=true;}
+   return true;
+  }
   if(ui.edit&&a>=L'0'&&a<=L'9'&&ui.typed.size()<8){ui.typed+=wchar_t(a);app.dirty=true;}
   return true;
  }

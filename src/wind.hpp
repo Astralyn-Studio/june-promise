@@ -34,8 +34,9 @@ struct Panel:Canvas {
  wstring info,typed;
  U fg=0,paper=0,detail=0;
  Options committed;Preferences prefs;int savedLight=0,savedWindow=180;
- void snapshot(){committed=app.opt;prefs=app.pref;savedLight=app.lamps;savedWindow=app.bearing;touched=false;}
- void cancel(){if(touched){app.opt=committed;app.pref=prefs;app.lamps=savedLight;app.bearing=savedWindow;app.calendar(true);touched=false;}}
+ meteo::Settings prevWeather; int prevTrial=0;
+ void snapshot(){prevWeather=app.weather;prevTrial=app.trial;committed=app.opt;prefs=app.pref;savedLight=app.lamps;savedWindow=app.bearing;touched=false;}
+ void cancel(){if(touched){app.weather=prevWeather;app.trial=prevTrial;app.synchronize();app.opt=committed;app.pref=prefs;app.lamps=savedLight;app.bearing=savedWindow;app.calendar(true);touched=false;}}
  void say(wstring msg){info=msg;since=now();app.dirty=true;}
  void persist(){
   if(app.save(app.opt)){snapshot();say(L"设置已保存");}
@@ -54,7 +55,9 @@ struct Panel:Canvas {
  }
  void update(double utc,double time){
   t=time;u=utc;pos=sun::position(u);date=cnDate(u);minute=cnMinute(u);
-  if(solar.begin!=sun::midnight(u)){
+  static double lat=0,lon=0;
+  if(solar.begin!=sun::midnight(u)||lat!=sun::lat||lon!=sun::lon){
+   lat=sun::lat;lon=sun::lon;
    solar=sun::Day(u);
    for(int i=0;i<=240;i++)track[i]=float(sun::position(solar.begin+i*360).alt);
   }
@@ -133,7 +136,7 @@ struct Panel:Canvas {
   const int glyphs[]={g_calendar,g_sun,g_wind,g_display,g_sliders,g_info};
   float x=503;
   for(int j=0;j<6;j++){
-   bool on=page==j+1||(j==1&&page==7);float width=(j==0?83:67);
+   bool on=(page==9&&j==2)||page==j+1||(j==1&&page==7);float width=(j==0?83:67);
    if(on)box(x,158,width,3.4,1.5,s.active);
    U c=on?s.accent:s.sub;
    icon(glyphs[j],x+12,120,20,c);text(x+31,120,labels[j],16,c,0,on?2:0);
@@ -299,7 +302,9 @@ struct Panel:Canvas {
   }
   foot(hint);
  }
+#include "weather_panel.inc"
  void environment(){
+  chip(200,666,185,189,41,L"天气与风    W",true);
   text(234,207,L"教室环境",28,s.ink,0,2,1);text(1205,207,(app.previewDate?L"试映　":L"上海实时　")+hm(minute),15,s.sub,1);
   rule(234,240,972);
   const float cx=403,cy=426;
@@ -363,7 +368,7 @@ struct Panel:Canvas {
    sprite(4,698,221,76,76);
    text(795,245,L"六月之约",30,s.ink,0,2,2);
    text(797,281,L"JUNE PROMISE",13,s.sub,0,0,2);
-   text(698,340,L"琉璃窗语　 /　风铃　　v0.4.0",18,s.accent);
+   text(698,340,L"琉璃窗语　 /　风铃　　v0.5.0",18,s.accent);
    rule(698,377,500);
    const wchar_t* lines[]={L"S　中考倒计时　　　  T　时间与光影",L"F7　天文数据　　　　R　恢复实时",L"1 / 2 / 3　元旦、春季、夏至巡游",L"空格　暂停动画　　　F11　全屏",L"Esc　取消修改并返回　　右键　菜单"};
    for(int i=0;i<5;i++)text(699,418+42*i,lines[i],16.5,s.ink);
@@ -426,7 +431,7 @@ struct Panel:Canvas {
     for(size_t i=0;i<pixels.size();i++)pixels[i]=Scaler::lerp(background[i],0x121a35,tint);
     header();
     if(app.pref.motion)delta+=5*(1-ease((t-changed)/.175));
-    if(page==1)board();else if(page==2)timePage();else if(page==3)environment();else if(page<=5)secondary();else details();
+    if(page==1)board();else if(page==2)timePage();else if(page==3)environment();else if(page==9)conditions();else if(page<=5)secondary();else details();
     if(calMode){
      hits.clear();glass(681,322,360,275,17,s.frost,s.shine,.986);
      calendar(692,334,true);
