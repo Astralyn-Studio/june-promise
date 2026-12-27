@@ -46,7 +46,7 @@ struct Glazing{
   speed+=dt*(15*(target-sway)-6*speed);sway+=dt*speed;
   float fog=std::clamp(2000.f/std::max(200.f,m.vis),.03f,1.f);
   float snow=sat(m.snow*.45f),storm=sat(m.rain*.18f),thick=sat(m.cloud*1.22f-.21f);
-  C mist=mix(C{53,73,116},C{165,191,211},s.light)+C{28,16,8}*snow;
+  C mist=mix(C{53,73,116},C{160,189,213},s.light)+C{28,16,8}*snow;
   C curtain=mix(C{110,145,219},C{240,243,255},s.light)+C{49,0,-66}*(s.gold*(1-thick))+C{11,6,1}*s.lamp;
   int wiggle[GH],drift[GH];
   for(int y=0;y<GH;y++){
@@ -123,7 +123,8 @@ struct Glazing{
    a.r-=dt*(.09f+.002f*a.v);
    a.y+=a.v*dt;
    if(!glassAt(int(a.x),int(a.y))){a.r=0;continue;}
-   if(a.v>2)dew[int(a.y)*GW+int(a.x)]=1;
+   if(a.v>2)for(int y=int(a.y);y>=int(a.y-a.v*dt)&&y>=0;--y)
+    if(glassAt(int(a.x),y))dew[y*GW+int(a.x)]=1;
    int r=int(a.r+1);
    for(int u=-r;u<=r;u++)for(int v=-r;v<=r;v++){
     float rr=(u*u+v*v)/(a.r*a.r+.02f);if(rr>1)continue;

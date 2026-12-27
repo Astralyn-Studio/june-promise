@@ -131,7 +131,7 @@ struct App{
   weather={{ui(L"lat",3123995,-8900000,8900000),ui(L"lon",12150094,-18000000,18000000)},ui(L"weather",1),ui(L"drops",1),ui(L"flash",0),ui(L"power",100,0,200),ui(L"open",1)};
   if(offline)weather.live=0;
   synchronize();
-  station.start(directory,weather);
+  if(!directory.empty())station.start(directory,weather);
   if(pref.rate!=15&&pref.rate!=24)pref.rate=30;
  }
  bool save(Options o){
@@ -193,7 +193,7 @@ struct App{
   scene->force=.01f*weather.power;scene->open=weather.open;scene->flash=weather.flash;scene->water=weather.drops;
   float dt=paused?0.f:float(std::clamp(t-lastDraw,0.,.10));
   auto sky=scene->frame(*film,picture,utc,bearing,lamps,current(),dt,trial?1.65f:22.f);
-  float opacity=.79f+.21f*sky.light+.11f*sky.lamp;
+  float opacity=std::min(1.f,.79f+.21f*sky.light+.11f*sky.lamp);
   float a=std::clamp(float((t-transition)/.8),0.f,1.f);
   a=a*a*(3-2*a);
   if(a<1)old.draw(picture,(1-a)*opacity);

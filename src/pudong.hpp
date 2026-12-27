@@ -4,11 +4,14 @@
 namespace june::light {
 struct Atmosphere:Stage{
  Glazing pane;
+ std::vector<float> safeZone;
+ int slice=0; Bytes nextLight;
  meteo::Blend field;
  float elapsed=0,paintTime=-10,air=0;
  bool open=true,water=true,flash=false;
  float force=1;
- Atmosphere(const Film& f):Stage(f),pane(f){
+ Atmosphere(const Film& f):Stage(f),pane(f),safeZone(N),nextLight(4*N){
+  for(int i=0;i<N;i++)safeZone[i]=box(i%W,617,1145,66)*box(i/W,245,464,38);
   for(int i=0;i<N;i++)paint[i].albedo=read(&f.plate[4*i]);
  }
  Sky frame(Film&f,Bytes&out,double utc,int bearing,int lamps,meteo::Sample target,float dt,float tau=22){
@@ -29,16 +32,23 @@ struct Atmosphere:Stage{
   s.gold=gold;s.rose*=beam;
   float shadow=s.direct;
   // Relight fixed geometry. Low-frequency artist keys guide luminance, never replace edges.
-  if(std::abs(utc-last)>=1||bearing!=oldBearing||lamps!=oldLamps||elapsed-paintTime>.48f){
-   project(s);last=utc;oldBearing=bearing;oldLamps=lamps;paintTime=elapsed;
+  bool jump=std::abs(utc-last)>4||bearing!=oldBearing||lamps!=oldLamps;
+  if(jump||std::abs(utc-last)>=1||slice||elapsed-paintTime>.42f){
+   if(jump||!slice){
+    project(s);last=utc;oldBearing=bearing;oldLamps=lamps;paintTime=elapsed;
+    slice=0;
+   }
+   // Spend up to eight frames computing the ambient buffer, then swap atomically.
+   int parts=jump?1:8,lo=slice*N/parts,hi=(slice+1)*N/parts;
    float twilight=sat(gold*1.26f)*sm(0,.27f,s.orientation)*sm(27,6,s.alt)*sm(-7,2,s.alt);
    float bulbs=lamps==2?0:s.lamp;
-   pair.pass(N,[&](int a,int b){
+   pair.pass(hi-lo,[&](int a,int b){
+    a+=lo;b+=lo;
     for(int i=a;i<b;i++){
-     int x=i%W,y=i/W;
-     auto dest=&still[i*4];auto v=paint[i].albedo;
+     int y=i/W;
+     auto dest=&nextLight[i*4];auto v=paint[i].albedo;
      auto c=v*s.room+C{5,8,14}*(1-s.light);
-     float safe=box(x,617,1145,66)*box(y,245,464,38);
+     float safe=safeZone[i];
      if(twilight>0){
       auto hue=read(&f.goldKey[i*4])*(1.f/104);
       c=mix(c,v*hue,twilight*(.87f-.43f*safe));
@@ -56,6 +66,7 @@ struct Atmosphere:Stage{
      write(dest,c);
     }
    });
+   if(++slice==parts){still.swap(nextLight);slice=0;}
   }
   out=still;
   air+=dt*(.4f+.19f*w.wind*force);
