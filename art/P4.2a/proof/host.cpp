@@ -37,7 +37,7 @@ struct Stub {
 }app;
 #include "wind.hpp"
 int main(int argc,char**argv){
- assert(argc==6);
+ assert(argc==6||argc==7);if(argc==7)app.opt.scale=atoi(argv[6]);
  auto raw=loadFile(argv[1]);Film f(raw.data(),raw.size());
  auto ui=loadFile(argv[2]);ui_pack=ui.data();ui_end=ui_pack+ui.size();
  auto &pic=app.picture;pic.resize(4*1672*941);
