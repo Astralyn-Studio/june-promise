@@ -25,7 +25,7 @@ bash tests/p3/core.sh
 
 1. `bash tests/p3/core.sh` 校验日期、缩放、光照与解码。
 2. 在 1440 × 810 独立测试显示器上运行 `P3_FIXTURE=1 bash tests/p3/interact.sh`。该脚本使用预先存在的 P1 测试配置并检查其散列，要求无旧风铃配置。测试用考试日期与官方无关。
-3. `bash tests/p3/bench.sh` 分别启动松散窗口和全屏性能采样。`bash tests/p3/screens.sh` 复核 4K 全屏面板并输出原图，P2_EXE 可选指向 P2 原程序。
+3. `bash tests/p3/bench.sh` 分别启动窗口和全屏性能采样。`bash tests/p3/screens.sh` 复核 4K 全屏面板并输出原图，P2_EXE 可选指向 P2 原程序。
 4. 在干净的测试前缀用 `P3_FIXTURE=1 bash tests/p3/record.sh` 启动独立显示器并录制操作。录屏无音频，脚本使用真实鼠标键盘事件。另有 `node tests/p3/sheets.cjs` 将已有原图排成对照页。
 5. Windows 实机使用 `portable/Windows-Check.ps1` 或在程序按 F8 采样。需单独验证学校设备显卡、DPI 与投屏。Wine 测量不能替代这一环节。
 

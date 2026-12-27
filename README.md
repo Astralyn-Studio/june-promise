@@ -1,3 +1,18 @@
+# 六月之约 · 琉璃窗语　风铃 0.4.0
+
+Windows x64 便携版。解压运行包，打开 JunePromise.exe。按 **T** 打开风铃光影面板，**S** 设置中考日期，**F7** 查看上海天文数据，**R** 回到上海实时。右键打开菜单，F11 切换全屏。想看验收稿的黄昏，可运行 Windbell-Dusk.cmd 后按 T。
+
+初次配置可继承既有 Solar P2 或 P1 设置，没有日期时黑板上的 128 天只是排版示例。考试时间由用户按官方通知填写。
+
+- [使用说明](portable/使用说明.txt)　·　[使用性能与测试边界](docs/Validation.md)
+- [4K 黄昏截图](tests/p3/screens/dusk.jpg)　·　[三时段预览](tests/p3/Themes.jpg)　·　[新旧界面](tests/p3/Compare.jpg)
+- [设计与动效规范](docs/Windbell.md)　·　[P3.1 视觉探索](design/P3.1/gallery.html)
+- [恢复与构建](docs/Recover-Windbell.md)　·　[版本记录](CHANGELOG.md)
+
+使用独立工程包时，在根目录执行 bash build.sh 可生成 portable/JunePromise.exe。包中提供编译所需的太阳环境数据、静态解码器和界面图集。实测基于 Wine 10，仍待 Windows 原生设备复验。下文仅作 P2 版本历史留存。
+
+---
+
 # 六月之约 · Solar P2
 
 日式手绘教室随上海真实太阳位置连续变化。P2 保留 A.1 的原画、局部动画和粉笔字，离线显示中考倒计时。当前版本为 `v0.3.0-solar-p2`，默认采用南向窗。画面以 1672 × 941 原画为基础并适配 4K 屏。
