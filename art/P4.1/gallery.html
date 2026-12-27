@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>六月之约 · 光阴绘卷 ｜ 原画室</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f4eb;color:#163b3e;font:16px/1.6 "Microsoft YaHei","Noto Sans CJK SC",sans-serif;margin:0 auto;width:min(95vw,1420px);padding:20px 0 40px}
+header,nav,footer,section{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between}
+h1{font: bold 29px/1.4 "Noto Serif CJK SC",SimSun,serif;letter-spacing:.09em;margin:0}
+small,footer,p{color:#476062;font-size:14px}small{letter-spacing:.09em}nav{border-top:1px solid #b8c8c4;margin:15px 0 10px;padding-top:13px;gap:8px}
+button,select{background:none;border:1px solid #aec1b9;font:inherit;color:inherit;border-radius:4px;margin:2px 0;cursor:pointer;padding:6px 12px}
+button[aria-pressed=true]{background:#164747;color:#fff;border-color:#164747}
+a{color:#19595e;text-underline-offset:5px}a:hover{color:#b35a38}
+figure{margin:0;position:relative;width:100%;aspect-ratio:1672/941;overflow:hidden;background:#122f37;--x:50%}
+img{display:block;width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+#under{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+#handle{position:absolute;left:var(--x);top:0;bottom:0;width:2px;background:white;box-shadow:0 0 6px #2347;transform:translateX(-50%);pointer-events:none}
+#handle:after{content:"↔";font-size:24px;background:#fffdf0;position:absolute;top:50%;text-align:center;width:43px;height:43px;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 2px 6px #0005}
+input{margin:0;position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:pan-y}
+figure:focus-within{outline:3px solid #ae5831}
+[hidden]{display:none}section{margin-top:14px;gap:5px}p{margin:6px 0 20px}footer{padding-top:15px;border-top:1px solid #b8c8c4;justify-content:start;gap:20px}
+@media(max-width:700px){body{width:96%;padding-top:12px}button,select{font-size:14px;padding:6px 7px}h1{font-size:23px}header{gap:5px}footer{gap:12px}small{font-size:12px}}
+</style>
+<header><h1>六月之约　光阴绘卷</h1><small>ASTRA　 /　P4.1　 ·　教室原画室</small></header>
+<nav><div id="options"><button>A　晴空盛夏</button> <button>B　微风手记</button> <button>C　六月余晖</button></div>
+<div><button id="day">日景</button> <button id="mood">氛围</button>　<select aria-label="对照方式" id="mode"><option>单幅欣赏</option><option>左侧对照 P3</option><option>日景与氛围</option></select></div></nav>
+<figure id="frame"><img id="art" alt="当前原画"><img id="under" alt="左侧对照图" hidden><i id="handle" hidden></i><input id="split" type="range" min="0" max="100" value="50" aria-label="移动左右分界" hidden></figure>
+<section><strong id="caption" aria-live="polite"></strong><a href="" id="source" target="_blank">查看原图</a></section>
+<p id="story"></p>
+<footer><a href="review/Morning.jpg">四幅日景</a><a href="review/Details.jpg">原尺寸局部</a><a href="review/AfterSchool.jpg">放学之后</a><a href="reference/P3-day.jpg">P3 底图</a><a href="paintings/A-day.png">A 初稿</a><span>静帧探索　·　128 天为排版示例，挂钟未联动</span></footer>
+<script>
+const el=id=>document.getElementById(id), opts=[...el('options').children], mood=el('mood'), day=el('day'),mode=el('mode'),slide=el('split')
+const plates=[['A-clear','A-night','窗边新月','书上的纸飞机，和黑板上的那一架遥遥相望。'],['B-day','B-rain','雨后蓝调','左下角，风翻起了书页，露出一小枝蓝花。'],['C-day','C-sunset','最后一束光','顺着光看过去，纸飞机停在过道中央。']]
+let i=1, evening=false
+function paint(){
+const n=mode.selectedIndex,[sun,dusk,label,line]=plates[i],which=evening?dusk:sun, name=opts[i].textContent+'　·　'+(evening?label:'左窗晨光')
+opts.forEach((b,k)=>b.setAttribute('aria-pressed',k===i))
+day.setAttribute('aria-pressed',!evening);mood.setAttribute('aria-pressed',evening);mood.textContent=label
+el('art').alt=name;el('art').src=el('source').href='paintings/'+which+'.png'
+el('under').src=n===2?'paintings/'+sun+'.png':'reference/P3-day.jpg'
+el('under').alt=n===2?'同方案日景':'风铃原景'
+el('under').hidden=el('handle').hidden=slide.hidden=!n
+el('caption').textContent=(n===2?'左 · 同案日景　 /　右 · ':n?'左 · 风铃原景　 /　右 · ':'')+name
+el('source').textContent=n?'查看右侧原图 ↗':'查看原图 ↗'
+el('story').textContent=n?'在图上左右拖动，或聚焦分界线后按方向键。各稿细节存在少量位移。':line
+}
+slide.oninput=()=>el('frame').style.setProperty('--x',slide.value+'%')
+opts.forEach((b,k)=>b.onclick=()=>{i=k;paint()})
+mode.onchange=()=>{if(mode.selectedIndex===2)evening=true;paint()}
+day.onclick=()=>{if(mode.selectedIndex===2)mode.selectedIndex=0;evening=false;paint()}
+mood.onclick=()=>{evening=true;paint()}
+paint()
+</script></html>
