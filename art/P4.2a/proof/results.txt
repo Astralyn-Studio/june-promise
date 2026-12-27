@@ -1,0 +1,14 @@
+clear hour=-1 n=128 chalk=[641,250..1114,457] alpha>32(160,442)=69 alpha>32(178,495)=5 alpha>32(185,510)=0 alpha>32(48,575)=354 P3 frames=450 variable alpha bbox=[0,50..418,595] changed px*frames=35881516 OK
+cloud hour=-1 n=128 chalk=[641,250..1114,457] OK
+rain hour=-1 n=128 chalk=[641,250..1114,457] OK
+dusk hour=-1 n=128 chalk=[641,250..1114,457] OK
+night hour=-1 n=128 chalk=[641,250..1114,457] OK
+neutral hour=-1 n=128 chalk=[641,250..1114,457] OK
+clear hour=10 n=128 chalk=[641,250..1114,457] panel 1440x810 hits=17 OK
+dusk hour=18.6 n=128 chalk=[641,250..1114,457] panel 1440x810 hits=17 OK
+night hour=21 n=128 chalk=[641,250..1114,457] panel 1440x810 hits=17 OK
+clear hour=-1 n=0 chalk=[641,250..1114,459] OK
+cloud hour=-1 n=7 chalk=[641,250..1114,456] OK
+rain hour=-1 n=42 chalk=[641,250..1114,455] OK
+dusk hour=-1 n=365 chalk=[641,250..1114,457] OK
+night hour=-1 n=1280 chalk=[641,250..1114,459] OK
