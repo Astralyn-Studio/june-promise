@@ -1,3 +1,19 @@
+# 六月之约 · 光阴绘卷
+
+**P4.3–P4.5 浦东天气预览 0.5.0**　Windows x64 开发分支 `dev/p4-pudong`
+
+教室随上海时间、太阳方位与浦东附近的天气变化。按 **W** 切换天气、试映或恢复同步，**T** 打开风铃设置，**S** 设置中考日期，**R** 结束试映，**F11** 全屏。首次启动会向 Open-Meteo 查询浦东新区代表点。可通过 Offline.cmd 离线启动。未填写日期时显示 128 天示例。
+
+[构建与验证报告](pudong/REPORT.md) · [使用说明](portable/使用说明.txt) · [联网截图](pudong/screens/online.jpg) · [天气切换](pudong/screens/trial.jpg) · [版本记录](CHANGELOG.md)
+
+![同机位六种天气试映](pudong/screens/weather.jpg)
+
+图为同一夏至下午的合成预设。联网数据由 [Open-Meteo](https://open-meteo.com/) 提供，地名来自 [GeoNames](https://www.geonames.org/)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 转换并用于模拟。数据对应附近模式网格，可能和实际降雨存在偏差。
+
+本分支保留源码与重建资源。使用 Node 24 安装 sharp@0.35.5 后，以 MinGW-w64 POSIX 执行 bash build.sh。具体依赖、独立重建与出片命令见报告。以下资料为历史版本，P4 请使用上面的构建入口。
+
+---
+
 # 六月之约 · 琉璃窗语　风铃 0.4.0
 
 Windows x64 便携版。解压运行包，打开 JunePromise.exe。按 **T** 打开风铃光影面板，**S** 设置中考日期，**F7** 查看上海天文数据，**R** 回到上海实时。右键打开菜单，F11 切换全屏。想看验收稿的黄昏，可运行 Windbell-Dusk.cmd 后按 T。

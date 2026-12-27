@@ -18,6 +18,8 @@ int main(int argc,char**argv){
   if(!meteo::parse(std::string(std::istreambuf_iterator<char>(data),{}),1798393208,live))return 2;
  }
  double duration=0;
+ // Allow moving fabric and water to settle before single-frame comparisons.
+ if(count==1&&mode>0)for(int i=0;i<60;i++)stage.frame(f,out,midnight+3600*hour,260,0,meteo::trial(mode),.1f);
  for(int n=0;n<count;n++){
   double t=double(n)/count;
   int type=mode==-1?(t<.11?1:t<.21?2:t<.31?3:t<.41?8:t<.64?4:t<.73?3:1):mode==-2?(t<.70?1:4):mode;
