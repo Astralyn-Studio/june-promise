@@ -2,6 +2,8 @@
 
 继承 a968685，c677074 为画面与分层样件。候选版继续修复了窗扇蓝边，按横带并行重采样并复核局部刷新。工作流中的 TARGET 决定发行标签，后续从 dev/p5-light-and-weather 的最新有效提交恢复。见 [P5.2 报告](p52/REPORT.md) 和 [分层记录](p52/ASSETS.md)。恢复时保留原有安装目录和本机位置文件，核对发行工作流及目标提交，测试通过后再发布。
 
+v0.6.2-preview 已发布，标签目标 8dd1aab，发行配置 6981c18。Actions 上传及独立下载校验成功。草稿预建方法见 [.github/release/README.md](.github/release/README.md)。下一轮先核对远端提交和标签，保留本机位置文件与上次运行包。优先实测原生 Windows 桌面与 24 小时运行，然后优化晴天动态投影。请勿用本次 Wine 的窗口回退代替图标层验收。
+
 # P5.1 与现实同频 · v0.6.1-preview
 
 从 dev/p5-light-and-weather 恢复，上一发行基线 ce1173b，自动化发行基线 0282b6f。使用 Node 24.22.3、sharp 0.35.5、MinGW-w64 POSIX、g++ 和 libzstd，运行 bash build.sh 与 bash pudong/check.sh。新验证入口与结果见 [P5.1 记录](p51/REPORT.md)。

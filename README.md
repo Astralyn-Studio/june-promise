@@ -4,6 +4,10 @@ Windows x64 预发布。按 S 填写正式考试日期，未设置时净板。T 
 
 [开发断点](PROJECT_STATE.md) · [本轮画质与性能](p52/REPORT.md) · [素材与分层](p52/ASSETS.md) · [天文与气象验证](p51/REPORT.md) · [使用说明](portable/使用说明.txt) · [真机验收](p5/WINDOWS.md)
 
+[Windows 运行包](https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.2-preview/JunePromise-P5-x64.zip) · [SHA-256](https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.2-preview/SHA256SUMS.txt) · [预发布说明](https://github.com/Astralyn-Studio/june-promise/releases/tag/v0.6.2-preview) · [晴雨与夜景对比](p52/evidence/compare.jpg)
+
+![2027 年 6 月 21 日 17 时 30 分，模拟晴天，旧版与新版同条件合成](p52/evidence/phone.jpg)
+
 以下为历史资料。
 
 ---
