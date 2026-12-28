@@ -1,3 +1,7 @@
+# P5.3 · 发行断点
+
+开发分支 dev/p5-render-performance。v0.6.3-preview 指向 550b371，发行配置在 9a4b353，GitHub 已发布并回读。先读 [实测与限制](p53/REPORT.md) 和 [验收表](p5/WINDOWS.md)。恢复时从开发分支继续，保留原有位置文件，勿提交私人配置。Gitee 等待仓库 Actions Secret 授权，见[镜像恢复](p53/MIRROR.md)。下一步需用获准的 Windows 10/11 设备测实际 GPU、桌面和 24 小时稳定性。
+
 # P5.3 渲染革新
 
 3e98738 包含全屏修复。发布构建从 build.sh 生成。验收截图、运行和桌面回退日志见 p53/evidence，自动发行请查看 p53/MIRROR.md。

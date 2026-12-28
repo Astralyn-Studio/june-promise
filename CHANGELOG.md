@@ -1,5 +1,7 @@
 # 0.6.3 渲染革新 · 预览
 
+GitHub 已发布 v0.6.3-preview，Windows Server 离线启动与远程下载通过。补充三对交替性能结果。Gitee 仅核验标签与缺项，待授权。
+
 记录软件设备渲染回归、60 秒持续采样及 Wine 桌面回退。
 
 接入 Windows runner 离线启动检查与 Gitee 公开预发布补发作业。

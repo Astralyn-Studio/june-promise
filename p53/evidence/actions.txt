@@ -1,0 +1,10 @@
+smoke	Set up job	2026-12-28T15:08:19.3448684Z Microsoft Windows Server 2022
+smoke	Boot the packaged executable offline on Windows Server	2026-12-28T15:08:22.4981250Z Caption     : Microsoft Windows Server 2022 Datacenter
+smoke	Boot the packaged executable offline on Windows Server	2026-12-28T15:08:23.7191963Z --gdi GDI | adapter= | 800x450 | 1920
+smoke	Boot the packaged executable offline on Windows Server	2026-12-28T15:08:24.6217581Z --test-init GDI | adapter= | 800x450 | 1920
+smoke	Boot the packaged executable offline on Windows Server	2026-12-28T15:08:25.4487782Z --test-fallback GDI | adapter= | 800x450 | 1920
+mirror	Verify public previews and backfill missing Gitee attachments	2026-12-28T15:09:11.3781285Z ##[warning]Gitee 只读检查。写入需在仓库 Actions Secrets 设置 GITEE_TOKEN 并运行镜像任务。
+mirror	Verify public previews and backfill missing Gitee attachments	2026-12-28T15:09:18.3776917Z Gitee v0.6.0-preview 缺少预发行及两个附件
+mirror	Verify public previews and backfill missing Gitee attachments	2026-12-28T15:09:21.5223634Z Gitee v0.6.1-preview 缺少预发行及两个附件
+mirror	Verify public previews and backfill missing Gitee attachments	2026-12-28T15:09:24.3750383Z Gitee v0.6.2-preview 缺少预发行及两个附件
+mirror	Verify public previews and backfill missing Gitee attachments	2026-12-28T15:09:27.7573515Z Gitee v0.6.3-preview 缺少预发行及两个附件
