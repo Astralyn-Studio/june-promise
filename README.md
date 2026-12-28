@@ -1,3 +1,13 @@
+# 六月之约 · 渲染革新 v0.6.3-preview
+
+Windows x64 预发布。完整解压后双击 JunePromise.exe。按 D 选择壁纸、OpenGL 分层或 GDI 兼容模式及帧率。若显示异常，先退出，再用 Fullscreen-GDI.cmd。课堂建议先验收 1080p。4K 为分层合成，底图和光场 1672×941。真实硬件 GPU 和长期桌面稳定性待验收。
+
+[预发布](https://github.com/Astralyn-Studio/june-promise/releases/tag/v0.6.3-preview) · [Windows x64](https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.3-preview/JunePromise-P5-x64.zip) · [SHA-256](https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.3-preview/SHA256SUMS.txt) · [性能与回归](p53/REPORT.md) · [真机快速验收](p5/WINDOWS.md) · [双平台发行](p53/MIRROR.md)
+
+![五组试映，第一列为旧版，第二列为 GDI，第三列为 OpenGL 软件设备](p53/evidence/comparison.jpg)
+
+## 历史版本
+
 # 六月之约 · 光落窗前 v0.6.2-preview
 
 Windows x64 预发布。按 S 填写正式考试日期，未设置时净板。T 光影与环境，W 天气，R 恢复实时，D 桌面与节能。
