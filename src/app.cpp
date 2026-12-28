@@ -38,7 +38,10 @@ void teardownUI();
 struct Preferences {
  int theme=0,motion=1,rate=30,glass=1,fade=1,contrast=0,examTime=-1,startFull=0;
 };
+bool uncapped=false;
 struct Stats{
+ double warm=0,first=0,startup=0;
+ std::vector<meter::Sample> rows;
  bool active=false;double start=0,previous=0,c0=0,limit=0;
  size_t peak=0,priv=0;
  int dropped=0;
@@ -46,8 +49,11 @@ struct Stats{
  void begin(double seconds){*this=Stats{};limit=seconds;active=true;}
  void frame(double end,double duration,int missed){
   if(!active)return;
+  if(!first){first=end;startup=meter::ms(meter::boot);}
+  if(end-first<warm)return;
   if(start==0){start=end;c0=cpu();}
-  else {times.push_back(1000*(end-previous));render.push_back(1000*duration);dropped+=missed;}
+  else {if(meter::enabled){meter::row[13]=1000*(end-previous);rows.push_back(meter::row);}
+   times.push_back(1000*(end-previous));render.push_back(1000*duration);dropped+=missed;}
   previous=end;
   if(times.size()%10==0){
    PROCESS_MEMORY_COUNTERS_EX p{};p.cb=sizeof(p);
@@ -61,10 +67,19 @@ struct Stats{
   active=false;if(times.empty())return false;
   FILE* f=_wfopen(file.c_str(),L"wb");if(!f)return false;
   double elapsed=previous-start,pct=100*(cpu()-c0)/elapsed;
+  if(meter::enabled){
+   if(auto trace=_wfopen(L"frames.csv",L"wb")){
+    fputs("setup,geometry,ambient,projection,copy,glass,clock_config,scale,leaves,beads,cloth,present_chalk,worker_wait,interval\n",trace);
+    for(auto& row:rows)for(int j=0;j<14;j++)fprintf(trace,"%.4f%c",row[j],j==13?'\n':',');
+    fclose(trace);
+   }
+  }
   std::sort(times.begin(),times.end());std::sort(render.begin(),render.end());
   size_t i=(times.size()-1)*95/100;
-  fprintf(f,"renderer,client_w,client_h,dpi,fullscreen,elapsed_s,intervals,present_fps,skipped_source_frames,interval_p95_ms,interval_max_ms,render_p95_ms,cpu_pct_of_one_core,peak_working_set_MiB,peak_private_MiB,composition_width\r\n");
-  fprintf(f,"\"%s\",%d,%d,%d,%d,%.3f,%zu,%.3f,%d,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,%d\r\n",display.driver.c_str(),w,h,dpi,int(fs),elapsed,times.size(),times.size()/elapsed,dropped,times[i],times.back(),render[i],pct,peak/1048576.,priv?priv/1048576.:-1.,compositionWidth);
+  fprintf(f,"renderer,client_w,client_h,dpi,fullscreen,elapsed_s,intervals,present_fps,skipped_source_frames,interval_p95_ms,interval_max_ms,render_p95_ms,cpu_pct_of_one_core,peak_working_set_MiB,peak_private_MiB,composition_width,p50_ms,p99_ms,low1_fps,start_ms,handles,warm_s\r\n");
+  DWORD handles=0;GetProcessHandleCount(GetCurrentProcess(),&handles);
+  double p99=times[(times.size()-1)*99/100];
+  fprintf(f,"\"%s\",%d,%d,%d,%d,%.3f,%zu,%.3f,%d,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,%d,%.3f,%.3f,%.2f,%.2f,%lu,%.2f\r\n",display.driver.c_str(),w,h,dpi,int(fs),elapsed,times.size(),times.size()/elapsed,dropped,times[i],times.back(),render[i],pct,peak/1048576.,priv?priv/1048576.:-1.,compositionWidth,times[times.size()/2],p99,1000./p99,startup,handles,warm);
   return fclose(f)==0;
  }
 };
@@ -236,7 +251,7 @@ struct App{
   paused=p;caption();dirty=true;
  }
  void render(double t){
-  double begin=now();
+  double begin=now();meter::begin();
   long long step=(long long)(std::max(0.,(paused?stopTime:t)-epoch)*film->hz);
   int skipped=tick<0?0:int(std::max(0LL,step-tick-1));tick=step;
   double utc=instant(paused?stopTime:t);
@@ -271,7 +286,7 @@ struct App{
    else target.composite(data,finish.width,finish.height,dw,dh,desk.child&&desk.fill);
    desk.dirty=false;
   }
-  dirty=false;lastDraw=t;
+  meter::mark(11);dirty=false;lastDraw=t;
   double end=now();stats.frame(end,end-begin,skipped);
   if(stats.ready()){
    wstring report=autoTest?L"metrics.csv":directory+L"\\metrics.csv";
@@ -303,6 +318,7 @@ struct App{
    bool motion=panelActive();
    if(motion&&paused)next=lastDraw+1./pref.rate;
    if(desk.quiet||desk.onBattery)next=std::max(next,lastDraw+1./15);
+   if(uncapped&&autoTest)next=t;
    bool blend=t-transition<.84;
    if(visible&&(dirty||((!paused||motion)&&t>=next)||(paused&&blend))){
     render(t);if(paused&&blend)MsgWaitForMultipleObjects(0,nullptr,FALSE,32,QS_ALLINPUT);
@@ -378,6 +394,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
   if(s==L"--wallpaper")asWallpaper=true;
   if(s==L"--offline")app.offline=true;
   if(s.rfind(L"--weather=",0)==0)app.trial=std::clamp(_wtoi(s.c_str()+10),0,9);
+  if(s==L"--trace")meter::enabled=true;
+  if(s==L"--uncapped")uncapped=true;
   if(s==L"--gdi")software=true;
   if(s.rfind(L"--bench=",0)==0)seconds=std::clamp(_wtoi(s.c_str()+8),3,3600);
   if(s.rfind(L"--size=",0)==0)swscanf(s.c_str()+7,L"%dx%d",&width,&height);
@@ -405,7 +423,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
   RECT c{};GetClientRect(app.win,&c);
   SetWindowPos(app.win,nullptr,0,0,ww+width-c.right,wh+height-c.bottom,SWP_NOMOVE|SWP_NOZORDER);
   app.display.setup(app.win,app.film->width,app.film->height,software);
-  if(seconds){app.autoTest=true;app.stats.begin(seconds);}
+  if(seconds){app.autoTest=true;app.stats.begin(seconds);if(meter::enabled)app.stats.warm=1.5;}
   app.scene=std::make_unique<light::Atmosphere>(*app.film);app.previewStart=now();
   app.desk.init(app.win,app.directory);
   app.calendar();

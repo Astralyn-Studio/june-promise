@@ -1,4 +1,5 @@
 #pragma once
+#include "trace.hpp"
 #include <condition_variable>
 #include <thread>
 #include <mutex>
@@ -39,6 +40,8 @@ struct JunePair {
   task=[](void* p){(*static_cast<decltype(other)*>(p))();};
   signal.notify_one();lock.unlock();
   fn(m,n);
+  auto start=meter::enabled?meter::Watch::now():meter::boot;
   lock.lock();signal.wait(lock,[this]{return !task;});
+  if(meter::enabled)meter::row[12]+=meter::ms(start);
  }
 };

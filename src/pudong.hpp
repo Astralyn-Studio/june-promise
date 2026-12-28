@@ -92,6 +92,7 @@ struct Atmosphere:Stage{
   s.room=s.room+C{.092f,.016f,-.078f}*(s.gold*(.29f+.71f*s.dusk))
                 +C{.12f,.031f,.007f}*(s.rose*s.dusk);
   s.hemi=s.hemi+C{.08f,.015f,-.038f}*(s.rose*s.dusk);
+  meter::mark(0);
   float shadow=s.direct;
   // Relight fixed geometry. Low-frequency artist keys guide luminance, never replace edges.
   bool jump=std::abs(utc-last)>4||bearing!=oldBearing||horizon!=oldHorizon;
@@ -114,7 +115,8 @@ struct Atmosphere:Stage{
    }
    // Spend up to eight frames computing the ambient buffer, then swap atomically.
    int parts=jump?1:8,lo=slice*N/parts,hi=(slice+1)*N/parts;
-   const Sky& key=pending;
+   meter::mark(1);
+  const Sky& key=pending;
    float skyFill=sm(-13,18,key.alt)*(1-.33f*pendingCloud);
    float soften=sm(.32f,.99f,pendingCloud)*key.light*(.11f+.12f*pendingBank);
    C windowFill=mix(C{27,31,37},C{31,37,39},pendingCloud)*skyFill
@@ -164,6 +166,7 @@ struct Atmosphere:Stage{
    });
    if(++slice==parts){still.swap(nextLight);slice=0;projectionDirty=true;}
   }
+  meter::mark(2);
   air+=dt*(.4f+.19f*w.wind*force);
   // Reuse the slow canopy pass while glazing and the clock keep animating.
   // Never reuse a sunlit frame across a visibility boundary or a time jump.
@@ -198,8 +201,11 @@ struct Atmosphere:Stage{
     }
    });
   }
+  meter::mark(3);
   out=visible?projected:still;
+  meter::mark(4);
   pane.draw(out,s,w,dt,elapsed,field.wet,field.cover,force,open,water,bearing,pair);
+  meter::mark(5);
   hands(out,utc,s);
   return s;
  }

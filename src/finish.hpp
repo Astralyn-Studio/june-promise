@@ -150,6 +150,7 @@ struct Finish {
    generation=revision;
    refresh=true;
   }
+  meter::mark(6);
   updates.clear();
   std::mutex changed;
   scaler.sample(light,W,H,width,height,refresh,[&](int x,int y,int w,int h,const void* patch){
@@ -223,9 +224,13 @@ struct Finish {
   };
   restore(0,0,384,576);
   if(!chalk.ink.empty()||!prior.ink.empty())restore(560,211,1200,506);
+  meter::mark(7);
   canopy(stage,sky);
+  meter::mark(8);
   beads(stage,sky,light,canvas,width,height);
+  meter::mark(9);
   cloth(film,stage.pane,canvas,width,height,stage.pair);
+  meter::mark(10);
   if(fade<1)prior.draw(canvas,(1-fade)*opacity);
   chalk.draw(canvas,fade*opacity);
   if(fade>=1)prior.ink.clear();
