@@ -1,3 +1,17 @@
+# 六月之约 · 风物与流光 0.6.0 测试版
+
+Windows x64 · dev/p5-light-and-weather
+
+运行 JunePromise.exe，按 D 查看壁纸与画质选项。W 天气，T 光影，S 考试日期，R 返回实时，F11 全屏。128 天为排版示例。默认查询浦东附近模式网格，Offline.cmd 可离线启动。壁纸模式通过 Explorer 子窗口实现，无法识别宿主时回到预览。原生 Windows 桌面验收待做。
+
+[构建与测试](p5/REPORT.md) · [Windows 验收](p5/WINDOWS.md) · [分层与分辨率](p5/ASSETS.md) · [使用说明](portable/使用说明.txt)
+
+![模拟天气及冬季雪景](p5/evidence/p5/weather.jpg)
+
+夏季场景统一为 2027 年 6 月 21 日上海时间 16 时，雪景为 1 月 15 日。以下保留历史资料。
+
+---
+
 # 六月之约 · 光阴绘卷
 
 **P4.3–P4.5 浦东天气预览 0.5.0**　Windows x64 开发分支 `dev/p4-pudong`

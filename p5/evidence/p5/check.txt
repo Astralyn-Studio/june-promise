@@ -1,0 +1,2 @@
+P5 quality switching, wet pane, 260-degree incidence, monthly boundaries and cached redraw passed
+17376 solar samples, 9 scenes, precipitation, stale data, smoothing, wetness, location and date checks passed.
