@@ -1,0 +1,12 @@
+# Windows x64 预发布流程
+
+工作流位于 `.github/workflows/windows-preview.yml`。在 `dev/p5-light-and-weather` 上更新并推送 `preview.env` 和 `NOTES.md`，或者在 Actions 中选择该分支运行 **Publish Windows x64 preview**。
+
+- `TAG` 使用新的预发布标签，例如 `v0.6.1-preview`。
+- `TARGET` 使用已验证且位于该开发分支历史上的完整提交 SHA。标签指向该提交。
+- 如果有以相同工具链验证过的 EXE，填写 `EXPECTED_EXE_SHA256`。新版本若尚无参照 EXE，可留空。
+- 中文说明应和所选提交对应，并如实记录真机验证及运行限制。
+
+构建任务使用只读权限，按目标提交编译、测试并生成可解压运行的 Windows x64 ZIP 和 SHA-256 清单。发布任务使用 Actions 内置令牌及 `contents: write` 权限，先上传到草稿并回下载校验，然后公开为 Pre-release。无需配置个人访问令牌。
+
+已有标签指向不同提交时流程会停止。已有附件会被下载核对，流程不会覆盖附件。上传失败后优先在原运行中选择 **Re-run failed jobs**，这样会继续使用原构建任务的 ZIP 和校验清单。发布后在 Actions 日志查看远端 Release 与附件地址。
