@@ -6,6 +6,8 @@ on:
     paths:
       - .github/release/preview.env
       - .github/release/NOTES.md
+      - .github/release/mirror.py
+      - .github/release/mirror.request
       - .github/workflows/windows-preview.yml
   workflow_dispatch:
 
@@ -76,8 +78,38 @@ jobs:
           path: release/
           if-no-files-found: error
 
-  publish:
+  smoke:
     needs: build
+    runs-on: windows-2022
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: windows-x64-preview
+          path: release
+      - name: Boot the packaged executable offline on Windows Server
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Expand-Archive release/JunePromise-P5-x64.zip -DestinationPath app
+          Set-Location app
+          Get-FileHash JunePromise.exe
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber
+          foreach ($mode in @('--gdi','--test-init','--test-fallback')) {
+            $out = New-Item -ItemType Directory -Path $mode.Substring(2)
+            $proc = Start-Process -FilePath (Resolve-Path .\JunePromise.exe).Path -WorkingDirectory $out.FullName -ArgumentList @($mode,'--snapshot','--test-ink','--offline','--preview=20270621','--hour=17.5','--weather=1','--size=800x450') -PassThru
+            if (!$proc.WaitForExit(90000)) { $proc.Kill(); throw "Startup timeout" }
+            if ($proc.ExitCode -ne 0) { throw "Startup failed" }
+            $info = Get-Content (Join-Path $out.FullName snapshot.txt) -Raw
+            Write-Host $mode $info
+            $raw = [IO.File]::ReadAllBytes((Join-Path $out.FullName snapshot.bgra))
+            if (!$info.StartsWith("GDI") -or $raw.Length -ne 8294400 -or ($raw[0..2047] | Measure-Object -Maximum).Maximum -lt 10) { throw "Bad diagnostic frame" }
+          }
+
+  publish:
+    needs: [build, smoke]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -93,3 +125,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/release/publish-preview.sh
+
+  mirror:
+    needs: publish
+    if: >-
+      always() && !cancelled() && github.repository == 'Astralyn-Studio/june-promise' &&
+      github.ref_name == 'dev/p5-render-performance' &&
+      (needs.publish.result == 'success' ||
+       (needs.publish.result == 'skipped' && contains(github.event.head_commit.message, '[mirror]')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify public previews and backfill missing Gitee attachments
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: python3 .github/release/mirror.py --publish
