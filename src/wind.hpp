@@ -345,6 +345,7 @@ struct Panel:Canvas {
   photo(234,273,386,217);
   text(235,526,page==4?(app.display.rc?L"OpenGL　·　硬件兼容路径":L"GDI　·　软件兼容路径"):L"琉璃窗语　·　风铃",20,s.ink,0,2);
   text(235,567,page==4?format(L"窗口 %d × %d　　缩放 %u%%",app.w,app.h,app.dpi()*100/96):L"上海　·　东八区　　离线计算",16,s.sub);
+  if(page==4)chip(240,477,593,143,41,L"桌面  D",false);
   if(page==4)chip(Sample,234,593,221,41,app.stats.active?L"采样中…":L"采样性能 30 秒　 F8",false,g_display);
   else text(235,610,L"试映只影响教室光影与挂钟",15,s.sub);
   const wchar_t *d[]={L"动画帧率",L"全屏显示",L"精细玻璃",L"界面动效",L"启动时全屏"};
@@ -368,7 +369,7 @@ struct Panel:Canvas {
    sprite(4,698,221,76,76);
    text(795,245,L"六月之约",30,s.ink,0,2,2);
    text(797,281,L"JUNE PROMISE",13,s.sub,0,0,2);
-   text(698,340,L"琉璃窗语　 /　风铃　　v0.5.0",18,s.accent);
+   text(698,340,L"琉璃窗语　 /　风铃　　v0.6.0 RC",18,s.accent);
    rule(698,377,500);
    const wchar_t* lines[]={L"S　中考倒计时　　　  T　时间与光影",L"F7　天文数据　　　　R　恢复实时",L"1 / 2 / 3　元旦、春季、夏至巡游",L"空格　暂停动画　　　F11　全屏",L"Esc　取消修改并返回　　右键　菜单"};
    for(int i=0;i<5;i++)text(699,418+42*i,lines[i],16.5,s.ink);

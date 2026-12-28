@@ -9,6 +9,6 @@ if [ ! -e build/zstd.o ] || [ vendor/zstddeclib.c -nt build/zstd.o ]; then "$CC"
 if [ ! -e build/solar.o ] || [ src/data.S -nt build/solar.o ] || [ build/pudong.bin -nt build/solar.o ]; then "$CC" -c src/data.S -o build/solar.o; fi
 "$CC" -c src/atlas.S -o build/atlas.o
 "$CROSS"-windres --preprocessor="$CC" --preprocessor-arg=-E --preprocessor-arg=-xc --preprocessor-arg=-DRC_INVOKED -c 65001 src/app.rc -O coff -o build/rc.o
-"$CXX" -std=c++17 -O3 -Wall -Wextra -municode -mwindows -static -s -Wl,--no-insert-timestamp src/app.cpp build/{rc,solar,zstd,atlas}.o -lwinhttp -lopengl32 -lgdi32 -lcomctl32 -lwinmm -lpsapi -lshell32 -o build/JunePromise.exe
+"$CXX" -std=c++17 -O3 -Wall -Wextra -municode -mwindows -static -s -Wl,--no-insert-timestamp src/app.cpp build/{rc,solar,zstd,atlas}.o -lwinhttp -lopengl32 -lgdi32 -lcomctl32 -lwinmm -lpsapi -lshell32 -lwtsapi32 -ladvapi32 -o build/JunePromise.exe
 ln -f build/JunePromise.exe portable/JunePromise.exe || cp build/JunePromise.exe portable/JunePromise.exe
 "$CROSS"-objdump -p portable/JunePromise.exe | grep -E 'DLL Name|Subsystem|Magic' > build/imports.txt

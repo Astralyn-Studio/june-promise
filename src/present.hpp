@@ -81,9 +81,13 @@ struct Presenter {
   else StretchDIBits(dc,v.x,v.y,v.w,v.h,0,0,a,b,data,&bitmap,DIB_RGB_COLORS,SRCCOPY);
  }
  void close(){releasePanel();dropGL();if(dc)ReleaseDC(window,dc);dc=nullptr;}
- void present(const june::Bytes& data,int w,int h,bool force){
+ void present(const june::Bytes& data,int w,int h,bool force,bool fill=false){
   if(!dc||!w||!h)return;
   auto v=june::fit(w,h);
+  if(fill){
+   int a=std::max(w,(h*16+8)/9),b=std::max(h,(w*9+15)/16);
+   v={(w-a)/2,(h-b)/2,a,b};
+  }
   if(rc){
    glClearColor(.035f,.075f,.09f,1);glClear(GL_COLOR_BUFFER_BIT);
    glViewport(v.x,h-v.h-v.y,v.w,v.h);

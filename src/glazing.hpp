@@ -15,6 +15,7 @@ struct Glazing{
  std::vector<float> veil,dew;
  std::vector<Drop> drops;
  float credit=0,sway=0,speed=0,phase=0;
+ bool particles=true;
  unsigned seed=48721;
  float rnd(){seed=1664525u*seed+1013904223u;return (seed>>8)/16777216.f;}
  struct Flake{float x,y,z,a;};
@@ -89,7 +90,7 @@ struct Glazing{
    }
   };
   float lean=cross*std::min(.95f,m.wind*.078f),density=sat(sqrtf(m.rain/20.f));
-  for(size_t i=0;i<fall.size();++i){
+  for(size_t i=0;particles&&i<fall.size();++i){
    auto &q=fall[i];bool ice=i>=1500;
    float f=ice?snow*600-(i-1500):density*1500-i;
    if(f<=0)continue;

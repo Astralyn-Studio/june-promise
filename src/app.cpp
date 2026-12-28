@@ -28,6 +28,9 @@ double cpu(){
  return t(k)+t(u);
 }
 #include "glass.hpp"
+#include "desktop.hpp"
+void desktopMenu();
+void updateDesktop(double);
 bool overlay(double t,double utc);
 bool panelActive();
 void notifyUser(bool ok);
@@ -66,6 +69,7 @@ struct Stats{
  }
 };
 struct App{
+ Desktop desk;
  HINSTANCE inst{}; HWND win{}; Presenter display;
  std::unique_ptr<Film> film;
  Chalk ink,old;Bytes picture;
@@ -190,7 +194,9 @@ struct App{
   long long step=(long long)(std::max(0.,(paused?stopTime:t)-epoch)*film->hz);
   int skipped=tick<0?0:int(std::max(0LL,step-tick-1));tick=step;
   double utc=instant(paused?stopTime:t);
-  scene->force=.01f*weather.power;scene->open=weather.open;scene->flash=weather.flash;scene->water=weather.drops;
+  scene->force=(desk.quiet?.002f:.01f)*weather.power;scene->open=weather.open;scene->flash=weather.flash&&desk.effects&&!desk.quiet;
+  scene->water=weather.drops&&desk.effects;
+  scene->pane.particles=desk.effects;
   float dt=paused?0.f:float(std::clamp(t-lastDraw,0.,.10));
   auto sky=scene->frame(*film,picture,utc,bearing,lamps,current(),dt,trial?1.65f:22.f);
   float opacity=std::min(1.f,.79f+.21f*sky.light+.11f*sky.lamp);
@@ -198,7 +204,11 @@ struct App{
   a=a*a*(3-2*a);
   if(a<1)old.draw(picture,(1-a)*opacity);
   ink.draw(picture,a*opacity);
-  if(!overlay(t,utc))display.present(picture,w,h,dirty);
+  if(desk.child){
+   auto rect=desk.area;
+   desk.canvas.present(picture,rect.right-rect.left,rect.bottom-rect.top,dirty||desk.dirty,desk.fill);
+   desk.dirty=false;
+  }else if(!overlay(t,utc))display.present(picture,w,h,dirty);
   dirty=false;lastDraw=t;
   double end=now();stats.frame(end,end-begin,skipped);
   if(stats.ready()){
@@ -221,10 +231,13 @@ struct App{
    if(quit)break;
    double t=now();
    if(t-lastCalendar>=1){lastCalendar=t;calendar();if(paused&&!previewDate)dirty=true;}
-   bool visible=!IsIconic(win)&&w&&h;
+   updateDesktop(t);
+   bool visible=!desk.suspended()&&(desk.wanted?(desk.child&&!desk.covered):(!IsIconic(win)&&w&&h));
+   if(visible&&desk.child&&desk.dirty)dirty=true;
    double next=pref.rate==30&&!paused?epoch+double(tick+1)/film->hz:lastDraw+1./pref.rate;
    bool motion=panelActive();
    if(motion&&paused)next=lastDraw+1./pref.rate;
+   if(desk.quiet||desk.onBattery)next=std::max(next,lastDraw+1./15);
    bool blend=t-transition<.84;
    if(visible&&(dirty||((!paused||motion)&&t>=next)||(paused&&blend))){
     render(t);if(paused&&blend)MsgWaitForMultipleObjects(0,nullptr,FALSE,32,QS_ALLINPUT);
@@ -237,15 +250,36 @@ struct App{
 } app;
 #include "wind.hpp"
 #include "input.hpp"
+#include "desktop_menu.inc"
 static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM a,LPARAM b){
+ auto& d=app.desk;
+ if(m==d.taskbar&&m){
+  d.tray=false;d.next=0;d.detach();return 0;
+ }
  switch(m){
+ case Desktop::callback:
+  if(b==WM_RBUTTONUP||b==WM_CONTEXTMENU)desktopMenu();
+  if(b==WM_LBUTTONDBLCLK)preview(true);
+  return 0;
+ case Desktop::restore:preview();return 0;
+ case WM_WTSSESSION_CHANGE:
+  if(a==WTS_SESSION_LOCK||a==WTS_SESSION_UNLOCK)d.locked=a==WTS_SESSION_LOCK;
+  if(a==WTS_CONSOLE_DISCONNECT||a==WTS_REMOTE_DISCONNECT)d.disconnected=true;
+  if(a==WTS_CONSOLE_CONNECT||a==WTS_REMOTE_CONNECT)d.disconnected=false;
+  d.next=0;app.dirty=true;return 0;
  case WM_SIZE:app.w=LOWORD(b);app.h=HIWORD(b);app.dirty=true;return 0;
  case WM_DPICHANGED:{
+  if(d.wanted){d.detach();d.next=0;}
   auto r=(RECT*)b;
   if(app.full)app.bounds();else SetWindowPos(h,nullptr,r->left,r->top,r->right-r->left,r->bottom-r->top,SWP_NOZORDER|SWP_NOACTIVATE);
   app.dirty=true;return 0;}
- case WM_DISPLAYCHANGE:if(app.full)app.bounds();app.dirty=true;return 0;
- case WM_TIMECHANGE:case WM_POWERBROADCAST:app.synchronize(true);app.lastCalendar=-2;app.dirty=true;return TRUE;
+ case WM_DISPLAYCHANGE:d.detach();d.next=0;if(app.full)app.bounds();app.dirty=true;return 0;
+ case WM_POWERBROADCAST:
+  if(a==PBT_APMSUSPEND){d.sleeping=true;return TRUE;}
+  if(a!=PBT_APMRESUMEAUTOMATIC&&a!=PBT_APMRESUMESUSPEND)return TRUE;
+  d.sleeping=false;d.next=0;
+  [[fallthrough]];
+ case WM_TIMECHANGE:app.synchronize(true);app.lastCalendar=-2;app.dirty=true;return TRUE;
  case WM_ERASEBKGND:return 1;
  case WM_PAINT:{PAINTSTRUCT ps;BeginPaint(h,&ps);EndPaint(h,&ps);app.dirty=true;return 0;}
  case WM_MOUSEMOVE:case WM_LBUTTONDOWN:case WM_LBUTTONUP:case WM_LBUTTONDBLCLK:
@@ -267,13 +301,14 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
  if(aware)aware(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
  INITCOMMONCONTROLSEX cc{sizeof(cc),ICC_STANDARD_CLASSES};InitCommonControlsEx(&cc);
  int argc=0;auto argv=CommandLineToArgvW(GetCommandLineW(),&argc);
- bool fullscreen=false,software=false;int width=0,height=0,seconds=0;
+ bool fullscreen=false,software=false,asWallpaper=false;int width=0,height=0,seconds=0;
  for(int i=1;i<argc;i++){
   wstring s=argv[i];if(s==L"--fullscreen")fullscreen=true;
   if(s.rfind(L"--preview=",0)==0){
    int d=_wtoi(s.c_str()+10);if(d<30000000&&dateSerial(d)>=0)app.previewDate=d;
   }
   if(s.rfind(L"--hour=",0)==0)app.fixedHour=std::clamp(_wtof(s.c_str()+7),0.,23.999);
+  if(s==L"--wallpaper")asWallpaper=true;
   if(s==L"--offline")app.offline=true;
   if(s.rfind(L"--weather=",0)==0)app.trial=std::clamp(_wtoi(s.c_str()+10),0,9);
   if(s==L"--gdi")software=true;
@@ -282,9 +317,10 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
  }
  LocalFree(argv);
  HANDLE instanceLock=CreateMutexW(nullptr,FALSE,L"Local\\JunePromise-Pudong");
- if(instanceLock&&GetLastError()==ERROR_ALREADY_EXISTS){
+ if(!instanceLock)return 2;
+ if(GetLastError()==ERROR_ALREADY_EXISTS){
   auto prev=FindWindowW(className,nullptr);
-  if(prev){if(IsIconic(prev))ShowWindow(prev,SW_RESTORE);SetForegroundWindow(prev);}
+  if(prev&&!asWallpaper)PostMessageW(prev,Desktop::restore,0,0);
   CloseHandle(instanceLock);return 2;
  }
  try{
@@ -304,12 +340,18 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
   app.display.setup(app.win,app.film->width,app.film->height,software);
   if(seconds){app.autoTest=true;app.stats.begin(seconds);}
   app.scene=std::make_unique<light::Atmosphere>(*app.film);app.previewStart=now();
-  app.calendar();app.render(now());ShowWindow(app.win,SW_SHOW);if(fullscreen||app.pref.startFull)app.fullscreen();
+  app.desk.init(app.win,app.directory);
+  app.calendar();
+  if(asWallpaper&&!seconds)wallpaper();
+  else{
+   app.render(now());ShowWindow(app.win,SW_SHOW);
+   if(fullscreen||app.pref.startFull)app.fullscreen();
+  }
   timeBeginPeriod(1);app.run();timeEndPeriod(1);
  }catch(const std::exception&){
   MessageBoxW(nullptr,L"启动或帧解码失败，请核验原始发行包。",title,MB_ICONERROR);app.exitCode=3;
  }
- teardownUI();app.display.close();if(app.win)DestroyWindow(app.win);
+ app.desk.close();teardownUI();app.display.close();if(app.win)DestroyWindow(app.win);
  if(localFont)RemoveFontMemResourceEx(localFont);
  if(instanceLock)CloseHandle(instanceLock);
  return app.exitCode;

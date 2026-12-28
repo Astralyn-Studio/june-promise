@@ -70,6 +70,7 @@ void invoke(int id){
  }
  if(id==Close){if(applyInput())ui.close();return;}
  if(!applyInput())return;
+ if(id==240){desktopMenu();return;}
  if(id==200||id==201){ui.go(id==200?9:3);return;}
  if(id==214||id==215){ui.edit=id;ui.typed.clear();return;}
  if(id>=202|| (id==Reset&&ui.page==9)){
@@ -175,6 +176,7 @@ void key(int k){
  switch(k){
  case VK_F11:app.fullscreen();break;
  case VK_F1:ui.go(6);break;
+ case 'D':desktopMenu();break;
  case 'T':ui.go(2);break;
  case 'S':ui.go(1);break;
  case VK_F7:ui.go(7);break;
