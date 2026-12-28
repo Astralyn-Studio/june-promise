@@ -1,3 +1,7 @@
+# P5.2 光落窗前 · v0.6.2-preview
+
+继承 a968685，在原开发分支完成空间光照、接触阴影、分辨率独立水滴、窗纱与渲染缓存样件。见 [P5.2 报告](p52/REPORT.md) 和 [分层记录](p52/ASSETS.md)。恢复时保留原有安装目录和本机位置文件，核对发行工作流及目标提交，测试通过后再发布。
+
 # P5.1 与现实同频 · v0.6.1-preview
 
 从 dev/p5-light-and-weather 恢复，上一发行基线 ce1173b，自动化发行基线 0282b6f。使用 Node 24.22.3、sharp 0.35.5、MinGW-w64 POSIX、g++ 和 libzstd，运行 bash build.sh 与 bash pudong/check.sh。新验证入口与结果见 [P5.1 记录](p51/REPORT.md)。

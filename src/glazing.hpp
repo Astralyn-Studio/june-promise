@@ -12,7 +12,11 @@ struct Drop{float x,y,r,v=0;};
 struct Glazing{
  const Bytes& window;
  bool nativeCloth=false;
- float offsetX[GH]{},offsetY[GH]{};
+ float offsetX[GH]{},offsetY[GH]{},twist[GH]{};
+ float breeze=0,curl=0,curlV=0;
+ // Advect independent bands of cloud pigment through a wrapping tile.
+ // Crossfade the borders so the period does not cause a visible jump.
+ std::vector<float> clouds;
  C fabric{};
  unsigned merges=0;
  bool paneWet(int x,int y,bool open)const{
@@ -30,6 +34,12 @@ struct Glazing{
  std::vector<Flake> fall;
  Glazing(const Film& f):window(f.base),mask(GW*GH),sky(GW*GH),leafEdge(GW*GH),veil(GW*GH),dew(GW*GH){
   nativeCloth=!f.cloth.empty();
+  clouds.resize(1024*368);
+  for(int y=0;y<368;y++)for(int x=0;x<1024;x++){
+   auto band=[&](int u){return .52f*noise(u*.01f,y*.022f)+.29f*noise(u*.016f,y*.037f)
+         +.14f*noise(u*.038f,y*.055f)+.05f*noise(u*.12f,y*.122f);};
+   clouds[y*1024+x]=mix(band(x),band(x-1024),sm(906,1023,x));
+  }
   for(int n=0;n<2100;n++)fall.push_back({rnd()*310,rnd()*570,rnd(),rnd()*6.28f});
   // Surveyed ridge line and window coordinates on the clean plate.
   constexpr float ridge[]={354,352,347,352,358,353,352,347,352,350,344,340,346,351,344,341,345};
@@ -51,47 +61,61 @@ struct Glazing{
    veil[i]=zone*sm(.07f,.21f,raw)*std::min(.96f,raw);
   }
  }
- void draw(Bytes& out,const Sky&s,const meteo::Sample&m,float dt,float t,float wet,float snowDepth,float force,bool open,bool water,int bearing){
+ void draw(Bytes& out,const Sky&s,const meteo::Sample&m,float dt,float t,float wet,float snowDepth,float force,bool open,bool water,int bearing,JunePair& pair){
   float cross=sinf((m.dir-bearing)*sun::rad);
-  float breeze=force*(open?1.f:.15f)*(.16f+.095f*m.wind+.056f*std::max(0.f,m.gust-m.wind));
+  float push=force*(open?1.f:.12f)*(.16f+.102f*m.wind+.061f*std::max(0.f,m.gust-m.wind));
+  breeze+=(std::min(2.f,push)-breeze)*(1-expf(-dt*2.4f));
   phase+=dt*(.83f+.18f*m.wind);
-  float gust=noise(18+t*.74f,2.35f)*2-1;
+  float gust=1.26f*(noise(18+t*.74f,2.35f)-.5f)+.74f*(noise(23+t*.37f,7.5f)-.5f);
   float target=std::min(2.f,breeze)*(.7f*gust+.36f*sinf(phase)+.18f*cosf(t*3.42f)+.26f*cross);
   speed+=dt*(15*(target-sway)-6*speed);sway+=dt*speed;
+  curlV+=dt*(10.f*(sway+.32f*breeze*gust-curl)-3.6f*curlV);
+  curl+=dt*curlV;
   float fog=sm(12000,350,m.vis);
   float snow=sat(m.snow*.45f),storm=sat(m.rain*.18f),thick=sat(m.cloud*1.22f-.21f);
   float drizzle=sm(0,.8f,m.rain);
   float bank=sm(1750,370,m.vis)*(1-storm);
-  C mist=mix(C{31,43,71},C{195,208,220},s.light)+C{26,23,17}*snow;
-  mist=mist*(1-.38f*storm-.1f*drizzle)+C{24,21,15}*bank;
+  C mist=mix(C{31,43,71},C{192,208,219},s.light)+C{26,23,17}*snow;
+  mist=mist*(1-.38f*storm-.1f*drizzle)+C{37,30,23}*bank;
   C curtain=mix(C{110,145,219},C{240,243,255},s.light)+C{49,0,-66}*(s.gold*(1-thick))+C{11,6,1}*s.lamp;
-  fabric=curtain*(1-.18f*storm-.09f*thick);
-  int wiggle[GH],drift[GH];
+  fabric=curtain*(1-.20f*storm-.055f*thick)+C{24,16,6}*s.direct;
+  const C paneTint=mix(C{104,140,175},C{233,239,250},s.light);
+  float waveX[GW],waveY[GH];
+  for(int x=0;x<GW;x++)waveX[x]=1.16f*sinf(.043f*x+t*.93f)+.63f*cosf(.069f*x-t*1.65f);
+  float strength=std::min(3.6f,m.wind*.31f)*force;
+  float drift[GH];
   for(int y=0;y<GH;y++){
-   wiggle[y]=int(roundf(std::min(3.8f,m.wind*.34f)*force*(sinf(t*1.68f+.036f*y)+gust*cross)));
-   drift[y]=int(6*sinf(t*.08f+y*.004f)+3*cosf(t*.11f+y*.012f));
+   waveY[y]=sinf(t*1.13f+.029f*y)+.6f*gust*cross;
+   drift[y]=6*sinf(t*.08f+y*.004f)+3*cosf(t*.11f+y*.012f);
   }
   // Fog optical depth only varies with layer distance within a frame.
   float hazeTable[257];
   float thickness=.11f*thick+.14f*drizzle+.64f*storm+.20f*snow+fog*.72f;
   for(int i=0;i<=256;i++)hazeTable[i]=1-expf(-thickness*i/256);
   // Landscape, moving high clouds and trees, all clipped at the glazing.
-  for(int y=0;y<GH;y++)for(int x=0;x<GW;x++){
+  float advection=fmodf(t*4.26f,1024.f);
+  pair.pass(GH,[&](int first,int end){
+  for(int y=first;y<end;y++)for(int x=0;x<GW;x++){
    int i=y*GW+x,j=y*W+x;
    if(!mask[i]){
     if(nativeCloth||veil[i]>.01f){
      C clean=read(&window[4*i]);
      C original=read(&out[4*j]);
-     float edge=sm(360,335,x)*sm(GH-1,GH-16,y);
-     C local=clean*(x<317&&y<554?s.hemi:s.room)+C{36,29,19}*s.lamp;
+     float edge=sm(362,311,x)*sm(GH-1,541,y)*sm(.46f*x-38,.46f*x-8,y);
+     C local=clean*mix(s.room,s.hemi,sm(338,290,x)*sm(568,534,y))+C{36,29,19}*s.lamp;
      write(&out[4*j],mix(original,local,edge));
     }
     continue;
    }
-   int branch=wiggle[y]+int(force*1.6f*sinf(.048f*x+.033f*y+t*1.22f));
-   int k=std::clamp(x+(leafEdge[i]?branch:sky[i]?drift[y]:0),0,GW-1)+GW*y;
-   if(!mask[k]||sky[k]!=sky[i]||leafEdge[k]!=leafEdge[i])k=i;
-   C c=read(&window[k*4]);
+   float depthMotion=sm(310,238,y)+.58f*sm(410,483,y);
+   float sample=x+(leafEdge[i]?strength*(.65f*waveY[y]+.46f*waveX[x])*depthMotion:sky[i]?drift[y]:0);
+   int ix=std::clamp(int(sample),0,GW-2);
+   auto tap=[&](int u){
+    int k=u+GW*y;
+    if(!mask[k]||sky[k]!=sky[i]||leafEdge[k]!=leafEdge[i])k=i;
+    return read(&window[k*4]);
+   };
+   C c=mix(tap(ix),tap(ix+1),sat(sample-ix));
    bool campus=x>161&&x<300&&y>396&&y<463&&c.b>c.g-10;
    float nearLeaf=leafEdge[i]&&!campus?1-sm(323,371,y)*sm(449,403,y):0;
    float z=sky[i]?1.f:mix(.61f+.34f*sm(418,369,y),.13f,nearLeaf);
@@ -99,16 +123,17 @@ struct Glazing{
     float cloud=sm(180,244,c.r);
     C skyColor=mix(s.upper,s.lower,sat(y/337.f));
     c=mix(skyColor,mix(s.cloudBase,s.cloudTop,cloud),cloud)+C{12,12,9}*cloud;
-    float shade=.47f*noise(x*.016f+t*.073f,y*.037f)+.53f*noise(x*.038f+t*.11f,y*.055f);
-    float rolling=.66f*noise(x*.01f+t*.036f,y*.022f)+.34f*shade;
-    float cover=sm(.66f,1.03f,rolling+.91f*m.cloud)*sm(.08f,.45f,m.cloud);
-    C underside=mist*(.52f+.66f*rolling+.23f*sat(y/350.f));
+    auto column=clouds.data()+y*1024;
+    int pos=x+int(advection);
+    float rolling=mix(column[pos&1023],column[(pos+1)&1023],advection-int(advection));
+    float cover=sm(.72f,1.07f,rolling+.78f*m.cloud)*sm(.08f,.45f,m.cloud);
+    C underside=mist*(.43f+.64f*rolling+.29f*sat(y/350.f))+C{20,20,17}*(cloud*.43f*s.light);
     c=mix(c,underside,std::max(cover,sm(.67f,.96f,m.cloud)));
 
    }else{
     if(leafEdge[i]){
-     C winter=c*C{.87f,.71f,.89f}+C{42,21,14};
-     C summer=c*C{.78f,.93f,.88f}+C{1,6,14};
+     C winter=c*C{.81f,.68f,.82f}+C{46,25,17};
+     C summer=c*C{.68f,.90f,.87f}+C{4,6,22};
      c=mix(winter,summer,s.season)+C{26,22,1}*(4*s.season*(1-s.season));
      c=c*(1-.18f*wet-.16f*thick);
     }
@@ -124,10 +149,16 @@ struct Glazing{
    c=mix(c,mist,haze);
    if(y>380)c=c+C{9,16,20}*(wet*hash(x/7,y/2));
    if(!sky[i]&&!nearLeaf&&y>320)c=mix(c,mist,.48f*thick*sm(440,357,y));
-   if(campus)c=mix(c,mist,bank*.77f);
+   if(y>320&&y<465)c=mix(c,mist,bank*(1-nearLeaf)*.84f);
+   // Shallow Fresnel wash and a slanting reflection of the upper reveal.
+   if(!open||x<273||y<237){
+    float glint=box(x+.38f*y,171,192,13)+.35f*box(x+.38f*y,205,210,4);
+    c=mix(c,paneTint,.018f+.024f*wet+glint*(.035f+.055f*s.lamp));
+   }
    if(s.stars>.01f&&sky[i]&&hash(x,y)>.9991f)c=c+C{122,128,135}*(s.stars*(1-m.cloud));
    write(&out[4*j],c);
   }
+  });
   auto put=[&](int x,int y,C color,float a){
    if(x>=0&&x<GW&&y>=0&&y<GH&&mask[y*GW+x]){
     auto p=&out[4*(y*W+x)];write(p,mix(read(p),color,sat(a)));
@@ -151,44 +182,43 @@ struct Glazing{
   }
   if(!water){drops.clear();credit=0;}
   if(open)for(int y=237;y<GH;y++)for(int x=273;x<300;x++)dew[y*GW+x]=0;
-  if(water)credit+=dt*(8*density+38*std::min(1.f,m.rain/10));
+  if(water)credit+=dt*(10*density+47*std::min(1.f,m.rain/13));
   while(credit>=1){
    credit--;int x=22+int(273*rnd()),y=36+int(491*rnd());
-   if(drops.size()<225&&paneWet(x,y,open))drops.push_back({float(x),float(y),.8f+2.45f*rnd()});
+   if(drops.size()<265&&paneWet(x,y,open))drops.push_back({float(x),float(y),.74f+(1.48f+1.11f*storm)*rnd()});
   }
   for(size_t i=0;i<drops.size();++i){
    auto& a=drops[i];
    for(size_t j=i+1;j<drops.size();++j){
     auto& b=drops[j];float dx=b.x-a.x,dy=b.y-a.y;
     if(b.r>0&&a.r>0&&dx*dx+dy*dy<(a.r+b.r)*(a.r+b.r)){
-     ++merges;a.r=std::min(6.f,sqrtf(a.r*a.r+b.r*b.r));b.r=0;
+     ++merges;
+     float portion=b.r*b.r/(a.r*a.r+b.r*b.r);
+     a.x+=dx*portion;a.y+=dy*portion;
+     a.r=std::min(6.f,sqrtf(a.r*a.r+b.r*b.r));b.r=0;
     }
    }
    if(a.r<=0)continue;
    a.v+=dt*(std::max(0.f,a.r-2.7f)*145-a.v*3.5f);
-   a.r+=dt*(.13f*storm-.09f-.002f*a.v-.08f*(1-wet));
+   a.r+=dt*(.18f*storm+.044f*drizzle-.079f-.002f*a.v-.085f*(1-wet));
+   a.x+=lean*a.v*dt*(.042f+.018f*sinf(.17f*a.y));
    a.y+=a.v*dt;
    if(!paneWet(int(a.x),int(a.y),open)){a.r=0;continue;}
    if(a.v>2)for(int y=int(a.y);y>=int(a.y-a.v*dt)&&y>=0;--y)
     if(paneWet(int(a.x),y,open))dew[y*GW+int(a.x)]=1;
-   int r=int(a.r+1);
-   for(int u=-r;u<=r;u++)for(int v=-r;v<=r;v++){
-    float rr=(u*u+v*v)/(a.r*a.r+.02f);if(rr>1)continue;
-    int x=a.x+u,y=a.y+v;
-    if(!paneWet(x-u*2,y-v*2,open)||!paneWet(x,y,open))continue;
-    C c=read(&out[4*((y-v*2)*W+x-u*2)]);
-    put(x,y,c*(.84f+.17f*rr)+C{99,112,128}*(u<=0&&v<0&&rr>.24f?.94f:.08f),.79f);
-   }
   }
   drops.erase(std::remove_if(drops.begin(),drops.end(),[](Drop d){return d.r<.45f;}),drops.end());
   for(int y=0;y<GH;y++){
    float depth=y/555.f;
-   float wave=depth*(sway+.21f*std::min(2.f,breeze)*sinf(phase-y*.011f));
-   float dx=std::clamp(wave*24.f,-28.f,28.f),dy=std::clamp(wave*18.f,-15.f,22.f);
+   float wave=depth*(mix(sway,curl,depth*depth)+.23f*breeze*sinf(phase-y*.011f));
+   float dx=std::clamp(wave*28.f,-29.f,30.f);
+   float dy=std::clamp(wave*15.f+depth*4*curlV,-13.f,21.f);
    offsetX[y]=dx;offsetY[y]=dy;
+   twist[y]=depth*(curl-sway+.23f*breeze*sinf(phase*.71f-y*.017f));
    for(int x=0;x<GW;x++){
     int i=y*GW+x;
-    if(dew[i]>0){if(water)put(x,y,mist,.42f*dew[i]);dew[i]=std::max(0.f,dew[i]-dt*.16f);}
+    if(dew[i]>0){if(water&&paneWet(x,y,open))put(x,y,paneTint,.26f*dew[i]);
+     dew[i]=water?std::max(0.f,dew[i]-dt*(.10f+.09f*(1-wet))):0;}
     if(nativeCloth)continue;
     float px=x-dx*std::min(1.f,x*.014f),py=y+dy*(.34f+.0023f*x);
     if(px<0||px>=GW-1||py<0||py>=GH-1)continue;

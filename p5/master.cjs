@@ -117,9 +117,14 @@ module.exports=async function master(write) {
   fs.writeFileSync(folder+'/linework.svg',paths)
   const layer=await sharp(paths).ensureAlpha().raw().toBuffer()
   pigment(plate,layer)
+  const touch=await sharp("p52/touch.svg").ensureAlpha().raw().toBuffer()
+  for(let i=0;i<width*height;i++){
+    const a=touch[4*i+3]/255
+    if(a)for(let c=0;c<3;c++)plate[i*3+c]=Math.round(plate[i*3+c]*(1-a)+touch[i*4+c]*a)
+  }
   const image=sharp(plate,{raw})
   await image.clone().png().toFile(folder+'/classroom.png')
-  const cloth=await sharp('p5/gauze.svg').ensureAlpha().extractChannel(3).raw().toBuffer()
+  const cloth=await sharp('p52/veil.svg').ensureAlpha().extractChannel(3).raw().toBuffer()
   write(require('node:zlib').zstdCompressSync(cloth))
   for(const w of [1920,2560,3840]){
     const h=w*9/16

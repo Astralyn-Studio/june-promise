@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="882" height="1322" viewBox="0 0 384 576" preserveAspectRatio="none">
+ <defs>
+  <!-- Optical depth of the fabric. The renderer supplies incident colour. -->
+  <path id="veil" d="M-18 -6H22 C51 87 130 156 151 257 S223 385 267 413 Q312 437 328 488 C294 470 277 477 248 499 S189 552 151 537 S66 466 38 491 Q14 511 -18 508Z"/>
+  <clipPath id="edge"><use href="#veil"/></clipPath>
+  <linearGradient id="gauze" x1="0" y1=".55" x2=".94" y2=".18">
+   <stop stop-color="white" stop-opacity=".42"/><stop offset=".18" stop-color="white" stop-opacity=".22"/>
+   <stop offset=".34" stop-color="white" stop-opacity=".13"/><stop offset=".57" stop-color="white" stop-opacity=".26"/>
+   <stop offset=".76" stop-color="white" stop-opacity=".16"/><stop offset="1" stop-color="white" stop-opacity=".52"/>
+  </linearGradient>
+  <linearGradient id="fold" x1=".28" y1=".28" x2=".6" y2=".12">
+   <stop stop-color="white" stop-opacity=".45"/><stop offset=".55" stop-color="white" stop-opacity=".12"/>
+   <stop offset="1" stop-color="white" stop-opacity=".34"/>
+  </linearGradient>
+  <pattern id="lace" patternUnits="userSpaceOnUse" width="2.34" height="2.75" patternTransform="rotate(-24)">
+   <path d="M0 0V2.75M0 .1H2.34" stroke="#fff" stroke-width=".54" opacity=".13"/>
+  </pattern>
+ </defs>
+ <use href="#veil" fill="url(#gauze)" stroke="white" stroke-opacity=".84" stroke-width="1.18"/>
+ <g clip-path="url(#edge)">
+  <g fill="url(#fold)">
+   <path d="M-12 -15 C22 64 81 153 104 235 S129 341 284 446 C143 370 95 309 71 223 S4 75 -12 -15"/>
+   <path d="M17 -6 C47 111 118 156 149 280 Q165 356 296 428 Q189 405 139 290 C90 158 45 152 17 -6"/>
+   <path d="M-10 35 Q49 207 59 278 C80 402 199 396 259 484 C179 425 59 397 30 267Z"/>
+   <path d="M-16 192 C51 407 65 385 158 472 Q199 519 231 503 C188 530 169 494 122 470 Q33 421 -16 354Z"/>
+   <path d="M-15 333 C41 489 89 438 153 527 C99 510 57 442 8 468Z"/>
+  </g>
+  <use href="#veil" fill="url(#lace)"/>
+  <path fill="white" opacity=".26" d="M-20 492 Q27 488 58 464 Q88 432 177 504 C219 535 265 420 321 460L341 504L170 567L-20 530Z"/>
+  <g fill="none" stroke="white" stroke-linecap="round">
+   <path d="M13 0 C32 93 93 138 119 241 Q145 349 256 420 M-4 96 C64 261 23 315 164 402 M-5 215 Q32 407 129 448 M-4 333 Q32 441 97 463" opacity=".42" stroke-width=".78"/>
+   <path id="hem" d="M-10 488 C50 481 52 429 117 465 S181 532 228 497 S286 443 330 470" opacity=".77" stroke-width="1.9"/>
+   <use href="#hem" transform="translate(0 -5)" opacity=".76" stroke-dasharray="1.2 2"/>
+   <path d="M-6 498 Q27 495 42 481 C81 456 111 510 156 530 Q184 544 219 515 M21 -2 C46 92 124 162 145 253 S204 378 264 417 Q304 439 323 480" opacity=".82" stroke-width=".82"/>
+  </g>
+ </g>
+</svg>

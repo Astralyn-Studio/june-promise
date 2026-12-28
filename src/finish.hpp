@@ -33,7 +33,37 @@ struct Finish {
   }
   canvas.resize(width*height*4);
   under.resize(canvas.size());
-  refresh=true;generation=-1;
+  // Cached dots are byte offsets into the old canvas. Never crossfade
+  // those offsets after a resize or an AC/battery quality change.
+  chalk.ink.clear();prior.ink.clear();refresh=true;generation=-1;
+ }
+ // Shade each bead at output resolution against the undisturbed pane.
+ // The long axis grows with slip speed. Both ray taps stay inside the glass.
+ static void beads(const Atmosphere& stage,const Sky& s,const Bytes& scene,Bytes& dest,int w,int h){
+  const auto& pane=stage.pane;
+  float sx=W/float(w),sy=H/float(h);
+  float gloss=.34f+.59f*s.light+.17f*s.lamp;
+  for(auto drop:pane.drops){
+   float rx=drop.r,ry=rx*(1.09f+.55f*sm(4,85,drop.v));
+   int left=int((drop.x-rx-1)/sx),right=int((drop.x+rx+1)/sx);
+   int top=int((drop.y-ry-1)/sy),bottom=int((drop.y+ry+1)/sy);
+   for(int y=std::max(0,top);y<=bottom;y++)for(int x=std::max(0,left);x<=right;x++){
+    float u=(x+.5f)*sx,v=(y+.5f)*sy;
+    float a=(u-drop.x)/rx,b=(v-drop.y)/ry;
+    float d=a*a+b*b;
+    if(d>1.15f||!pane.paneWet(int(u),int(v),stage.open))continue;
+    int tx=int(drop.x-1.4f*rx*a),ty=int(drop.y-1.5f*ry*b);
+    if(!pane.paneWet(tx,ty,stage.open)){tx=int(u);ty=int(v);}
+    auto pixel=&dest[4*(y*w+x)];
+    C lens=read(&scene[4*(ty*W+tx)]);
+    float lip=sm(.46f,.99f,d);
+    float glint=sm(.106f,.008f,(a+.31f)*(a+.31f)+(b+.49f)*(b+.49f));
+    float arc=sm(.4f,.8f,b)*sm(1.1f,.67f,d);
+    C color=lens*(.78f+.16f*b-.28f*lip)+C{204,229,250}*((glint+.53f*arc+.07f)*gloss);
+    float mask=sat((1.09f-d)*rx*.74f/sx)*sm(.45f,1.1f,rx);
+    write(pixel,mix(read(pixel),color,mask));
+   }
+  }
  }
  static void cloth(const Film& f,const Glazing& pane,Bytes& dest,int w,int h,JunePair& pair){
   if(f.cloth.empty())return;
@@ -45,16 +75,21 @@ struct Finish {
    float dx=mix(pane.offsetX[j],pane.offsetX[j+1],v-j);
    float dy=mix(pane.offsetY[j],pane.offsetY[j+1],v-j);
    int count=int(std::min(381.f,40.f+.63f*v+std::max(0.f,dx)+sm(320,418,v)*80.f)/sx);
+   float twist=mix(pane.twist[j],pane.twist[j+1],v-j);
    uint8_t pixel[4];
-   write(pixel,pane.fabric*(.98f+.002f*dx));
+   write(pixel,pane.fabric*(.968f+.0018f*dx+.049f*twist));
    uint32_t tint;
    memcpy(&tint,pixel,4);
    // Fixed-point subpixel samples along each deformed scanline.
    int py=int((v+dy*.34f)*(1322.f/GH)*65536);
-   int step=int(dy*.0023f*sx*(1322.f/GH)*65536);
+   int step=int((dy*.0023f+.024f*twist)*sx*(1322.f/GH)*65536);
+   float stride=(1.f+.045f*twist)*(882.f/GW);
+   int xstep=int(sx*stride*65536+.5f);
+   int cursor=int(-dx*stride*65536);
+   int tether=int(1/(.014f*sx));
    for(int x=0;x<count;x++,py+=step){
     float u=x*sx;
-    int px=int((u-dx*std::min(1.f,u*.014f))*(882.f/GW)*256);
+    int px=x<tether?int((u-dx*u*.014f)*stride*256):(cursor+x*xstep)>>8;
     if(unsigned(px)>=881*256||unsigned(py)>=1321*65536)continue;
     auto row=&f.cloth[(py>>16)*882+(px>>8)];
     int fx=px&255,fy=(py>>8)&255;
@@ -114,7 +149,12 @@ struct Finish {
   }
   updates.clear();
   scaler.sample(light,W,H,width,height,refresh,[&](int x,int y,int w,int h,const void* patch){
-   if(x+w>width*384/W||y+h>height*576/H)updates.push_back({x,y,w,h});
+   int edge=width*384/W,base=height*576/H;
+   // Only submit the part outside the fabric rectangle. Otherwise a wide
+   // tile spanning the window is copied to GDI twice on every update.
+   if(x+w>edge&&y<base)
+    updates.push_back({std::max(x,edge),y,x+w-std::max(x,edge),std::min(h,base-y)});
+   if(y+h>base)updates.push_back({x,std::max(y,base),w,y+h-std::max(y,base)});
    auto src=(const uint8_t*)patch;
    for(int j=y;j<y+h;j++){
     auto dst=&under[4*(j*width+x)];
@@ -129,11 +169,31 @@ struct Finish {
        continue;
       }
      }
-     for(int k=i;k<std::min(w,i+16);k++){
+     int k=i;
+     for(;k+4<=std::min(w,i+16);k+=4){
+      // Four BGRA pixels. Preserve integer truncation toward zero when
+      // scaling signed detail. Gain and change fit in 16-bit lanes.
+      auto zero=_mm_setzero_si128();
+      auto pixels=_mm_loadu_si128((const __m128i*)(src+4*k));
+      auto green=_mm_and_si128(_mm_srli_epi32(pixels,8),_mm_set1_epi32(255));
+      auto g=_mm_packs_epi32(green,zero);
+      auto gain=_mm_min_epi16(_mm_set1_epi16(256),_mm_add_epi16(_mm_set1_epi16(60),_mm_slli_epi16(g,1)));
+      int word;memcpy(&word,relief+k,4);
+      auto delta=_mm_sub_epi16(_mm_unpacklo_epi8(_mm_cvtsi32_si128(word),zero),_mm_set1_epi16(128));
+      auto d=_mm_mullo_epi16(delta,gain);
+      d=_mm_srai_epi16(_mm_add_epi16(d,_mm_srli_epi16(_mm_srai_epi16(d,15),8)),8);
+      auto two=_mm_unpacklo_epi16(d,d);
+      auto mask=_mm_set_epi16(0,-1,-1,-1,0,-1,-1,-1);
+      auto lo=_mm_add_epi16(_mm_unpacklo_epi8(pixels,zero),_mm_and_si128(mask,_mm_unpacklo_epi32(two,two)));
+      auto hi=_mm_add_epi16(_mm_unpackhi_epi8(pixels,zero),_mm_and_si128(mask,_mm_unpackhi_epi32(two,two)));
+      _mm_storeu_si128((__m128i*)(dst+4*k),_mm_packus_epi16(lo,hi));
+     }
+     for(;k<std::min(w,i+16);k++){
       int change=int(relief[k])-128;
       int gain=std::min(256,60+src[4*k+1]*2);
       change=change*gain/256;
       for(int c=0;c<3;c++)dst[4*k+c]=uint8_t(std::clamp(src[4*k+c]+change,0,255));
+      dst[4*k+3]=0;
      }
     }
     src+=4*w;
@@ -155,11 +215,13 @@ struct Finish {
    }
   };
   restore(0,0,384,576);
-  restore(560,211,1200,506);
+  if(!chalk.ink.empty()||!prior.ink.empty())restore(560,211,1200,506);
   canopy(stage,sky);
+  beads(stage,sky,light,canvas,width,height);
   cloth(film,stage.pane,canvas,width,height,stage.pair);
   if(fade<1)prior.draw(canvas,(1-fade)*opacity);
   chalk.draw(canvas,fade*opacity);
+  if(fade>=1)prior.ink.clear();
  }
 };
 }

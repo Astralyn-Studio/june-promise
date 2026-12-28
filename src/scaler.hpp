@@ -53,7 +53,20 @@ struct Scaler {
      scan(v.hi,rowB);last=v.lo;
     }
     auto line=output.data()+size_t(k-y)*width;
-    for(int i=0;i<width;i++)line[i]=lerp(rowA[i],rowB[i],v.weight);
+    auto mix4=[&](__m128i a,__m128i b){
+     auto d=_mm_mullo_epi16(_mm_sub_epi16(b,a),_mm_set1_epi16(short(v.weight)));
+     return _mm_srli_epi16(_mm_add_epi16(_mm_add_epi16(_mm_slli_epi16(a,8),d),_mm_set1_epi16(128)),8);
+    };
+    int i=0;
+    auto zero=_mm_setzero_si128();
+    for(;i+4<=width;i+=4){
+     auto a=_mm_loadu_si128((const __m128i*)&rowA[i]);
+     auto b=_mm_loadu_si128((const __m128i*)&rowB[i]);
+     auto lo=mix4(_mm_unpacklo_epi8(a,zero),_mm_unpacklo_epi8(b,zero));
+     auto hi=mix4(_mm_unpackhi_epi8(a,zero),_mm_unpackhi_epi8(b,zero));
+     _mm_storeu_si128((__m128i*)(line+i),_mm_packus_epi16(lo,hi));
+    }
+    for(;i<width;i++)line[i]=lerp(rowA[i],rowB[i],v.weight);
    }
    blit(x,y,width,bot-y,output.data());
   };

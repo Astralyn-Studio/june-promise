@@ -251,6 +251,7 @@ struct App{
   a=a*a*(3-2*a);
   bool panel=panelActive()&&!desk.child;
   if(panel){
+   light::Finish::beads(*scene,sky,picture,picture,light::W,light::H);
    light::Finish::cloth(*film,scene->pane,picture,light::W,light::H,scene->pair);
    if(a<1)old.draw(picture,(1-a)*opacity);
    ink.draw(picture,a*opacity);

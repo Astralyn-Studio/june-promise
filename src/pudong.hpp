@@ -15,10 +15,43 @@ struct Atmosphere:Stage{
  float force=1,level=-1;
  bool needLamp=false;
  Sky pending{0,defaults::bearing,0};
- float pendingWet=0,pendingCloud=0;
+ float pendingCloud=0,pendingBank=0;
  Atmosphere(const Film& f):Stage(f),pane(f),safeZone(N),nextLight(4*N){
   for(int i=0;i<N;i++)safeZone[i]=box(i%W,617,1145,66)*box(i/W,245,464,38);
-  for(int i=0;i<N;i++)paint[i].albedo=read(&f.plate[4*i]);
+  // Static reflectance and sky visibility in the fixed camera. Keep the
+  // original brushwork. Never use the dusk key as a fixed direct-light pass.
+  for(int i=0;i<N;i++){
+   auto& m=paint[i];float x=i%W,y=i/W;
+   C c=read(&f.plate[4*i]);
+   float luma=.25f*c.r+.56f*c.g+.19f*c.b;
+   C grey{luma,luma,luma};
+   float ao=1;
+   if(m.mat==Floor){
+    c=mix(c,grey,.59f)*C{.95f,.994f,.965f};
+    float aisle=std::abs(x-821)/std::max(1.f,109+.38f*(y-660));
+    ao-=.24f*sm(.57f,1.04f,aisle)+.18f*sm(682,660,y);
+    m.rim+=.51f*bell((x-758)/112,(y-778)/191);
+    m.glow=.095f*bell((x-810)/112,(y-794)/187);
+   }else if(m.mat==Board){
+    if(c.g>c.r+15&&c.r<58)c=c*C{1.1f,1.06f,.94f}+C{2,0,0};
+    ao-=.18f*sm(253,235,y)+.13f*sm(1298,1322,x);
+    float fixture=std::min(fabsf(x-545),fabsf(x-1127));
+    m.glow+=.235f*bell(fixture/154,(y-226)/121);
+   }else if(m.mat==Table||m.mat==Wood||m.mat==Door){
+    c=mix(c,grey,.065f)*C{.98f,.975f,.992f};
+    m.rim=std::min(1.f,m.rim+.21f*bell((x-340)/425,0));
+   }else if(m.mat==Steel){
+    c=mix(c,grey,.41f);
+    ao-=.10f;
+   }else if(m.mat!=Glass&&m.mat!=Lamp){
+    c=mix(c,grey,.43f*sm(1,23,c.b-c.r));
+    ao-=.14f*bell((x-1474)/36,(y-356)/394)
+       +.12f*bell(0,(y-103)/21)*box(x,321,1468,10)
+       +.15f*box(x,432,1333,18)*sm(550,517,y)*sm(512,521,y)
+       +.11f*box(x,673,940,8)*sm(612,647,y);
+   }
+   m.albedo=c*ao;
+  }
  }
  Sky frame(Film&f,Bytes&out,double utc,int bearing,int lamps,meteo::Sample target,float dt,float tau=22){
   elapsed+=dt;field.update(target,dt,tau);auto& w=field.v;
@@ -29,16 +62,20 @@ struct Atmosphere:Stage{
   float density=sat(w.cloud+cloudWave*.84f*w.cloud*(1-w.cloud));
   float cut=std::max({sm(.08,.94,density),rain,snow,haze});
   float beam=(1-cut)*(1-sm(.80f,.98f,w.cloud))*(1-sm(.1f,1.4f,w.rain));
-  float dark=sat(.50f*w.cloud+.38f*rain+.25f*w.storm+.14f*haze);
+  float damp=sm(.02f,.87f,w.rain);
+  float dark=sat(.48f*w.cloud+.31f*rain+.13f*damp+.25f*w.storm+.14f*haze);
+  // A moving cloud bank dims diffuse sky light more slowly than direct sun.
+  dark=sat(dark+.21f*(density-w.cloud));
   s.direct*=beam;
   if(dark>.72f)needLamp=true;
   if(dark<.58f)needLamp=false;
-  if(!lamps){
-   float goal=std::max(s.lamp,needLamp?s.light*sm(.48f,.97f,dark):0.f);
+  {
+   float goal=lamps?s.lamp:std::max(s.lamp,needLamp?s.light*sm(.48f,.97f,dark):0.f);
    if(level<0||std::abs(utc-last)>3600)level=goal;
-   level+=(goal-level)*(1-expf(-dt/1.8f));
+   float response=std::abs(utc-last)>4?.16f:1.8f;
+   level+=(goal-level)*(1-expf(-dt/response));
    s.lamp=level;
-  }else level=s.lamp;
+  }
   float pulse=flash?w.storm*sm(.96f,1,noise(.5f*elapsed,17.f))*.12f:0;
   s.room=s.room*C{1-dark*.45f,1-dark*.32f,1-dark*.22f}+C{.09,.11,.12}*(snow*s.day)+C{1,1,1}*pulse;
   s.hemi=s.hemi*C{1-dark*.47f,1-dark*.36f,1-dark*.25f}+C{1,1,1}*pulse;
@@ -47,54 +84,79 @@ struct Atmosphere:Stage{
   // Broad sky fill remains visible behind the sun-facing limit and in overcast.
   // The painted dusk key has fixed highlights, so only projected rays add sun patches.
   s.gold*=1-.72f*dark;s.rose*=1-.66f*dark;
+  float bank=sm(2300,440,w.vis)*(1-rain);
+  s.room=s.room*C{1.f,.985f,.955f}+C{.105,.064,.021}*(bank*s.light);
+  s.room=s.room*C{1-.10f*damp,1-.035f*damp,1-.005f*damp};
+  s.room=s.room+C{.07,.078,.075}*(snow*s.light);
+  // Blue dawn, amber evening. Indirect sky light arrives even behind the normal.
+  s.room=s.room+C{.092f,.016f,-.078f}*(s.gold*(.29f+.71f*s.dusk))
+                +C{.12f,.031f,.007f}*(s.rose*s.dusk);
+  s.hemi=s.hemi+C{.08f,.015f,-.038f}*(s.rose*s.dusk);
   float shadow=s.direct;
   // Relight fixed geometry. Low-frequency artist keys guide luminance, never replace edges.
-  bool jump=std::abs(utc-last)>4||bearing!=oldBearing||lamps!=oldLamps||horizon!=oldHorizon;
+  bool jump=std::abs(utc-last)>4||bearing!=oldBearing||horizon!=oldHorizon;
   oldHorizon=horizon;
   // A time jump or crossing behind a skyline invalidates all old rays at once.
-  if(shadow<=0){rays.clear();projectionDirty=true;}
-  if(jump||std::abs(utc-last)>=1||slice||elapsed-paintTime>.42f){
+  if(shadow<=0){rays.clear();pending.direct=0;projectionDirty=true;}
+  // Sun direction follows wall clock time, not the presentation frame rate.
+  // Skip unchanged irradiance in fixed-time previews, including falling rain.
+  bool relight=fabsf(s.room.r-pending.room.r)>.0015f||fabsf(s.lamp-pending.lamp)>.0015f||
+    fabsf(bank-pendingBank)>.005f||fabsf(w.cloud-pendingCloud)>.004f||lamps!=oldLamps;
+  if(jump||std::abs(utc-last)>=1||slice||(relight&&elapsed-paintTime>.20f)||
+     (shadow>0&&pending.direct<=0)){
    if(jump||!slice){
     if(jump||utc!=last||(shadow>0&&pending.direct<=0)){
      project(s);
      projectionDirty=true;
     }
-    pending=s;pendingWet=field.wet;pendingCloud=w.cloud;last=utc;oldBearing=bearing;oldLamps=lamps;paintTime=elapsed;
+    pending=s;pendingBank=bank;pendingCloud=w.cloud;last=utc;oldBearing=bearing;oldLamps=lamps;paintTime=elapsed;
     slice=0;
    }
    // Spend up to eight frames computing the ambient buffer, then swap atomically.
    int parts=jump?1:8,lo=slice*N/parts,hi=(slice+1)*N/parts;
    const Sky& key=pending;
-   const float skyFill=sm(-12,23,key.alt)*(1-.46f*pendingCloud);
-   const float soften=sm(.48f,1,pendingCloud)*key.day*.12f;
-   const C windowFill=mix(C{12,18,28},C{21,23,28},pendingCloud);
-   float bulbs=lamps==2?0:key.lamp;
+   float skyFill=sm(-13,18,key.alt)*(1-.33f*pendingCloud);
+   float soften=sm(.32f,.99f,pendingCloud)*key.light*(.11f+.12f*pendingBank);
+   C windowFill=mix(C{27,31,37},C{31,37,39},pendingCloud)*skyFill
+                 +C{39,14,1}*key.gold+C{16,7,19}*key.rose;
+   float bulbs=key.lamp;
+   const C ambient=key.room*C{.93f,.946f,.942f};
+   const C duskFill=C{7,10,15}*(1-key.light);
    pair.pass(hi-lo,[&](int a,int b){
     a+=lo;b+=lo;
     for(int i=a;i<b;i++){
-     int y=i/W;
-     auto dest=&nextLight[i*4];auto v=paint[i].albedo;
-     auto c=v*key.room+C{5,8,14}*(1-key.light);
-     const auto& material=paint[i];
+     auto dest=&nextLight[i*4];
+     const auto& m=paint[i];C v=m.albedo;
      float safe=safeZone[i];
-     if(material.mat==Table||material.mat==Floor||material.mat==Wall)
-      c=mix(c,C{133,151,173},soften*(.5f+material.rim));
-     float bounce=material.rim*skyFill;
-     c=c+windowFill*bounce+C{14,5,0}*(key.gold*bounce);
-     if(material.mat==Floor)c=c+C{12,18,30}*(.7f*bounce+key.light*.16f);
+     C c=v*ambient+duskFill;
+     // Window spill and warm return from wood. The chalk panel stays matte.
+     C bounce=windowFill*m.rim;
+     if(m.mat==Board)c=c+bounce*.39f;
+     else if(m.mat==Floor)c=c+bounce*.77f+C{8,5,3}*(key.light*m.fill);
+     else if(m.mat==Table||m.mat==Wood)c=c+bounce*.53f+C{9,5,2}*(m.fill*key.light);
+     else if(m.mat==Steel)c=c+bounce*(.12f+.59f*sm(81,160,v.g));
+     else c=c+bounce*(.17f+v.g*.0025f);
+     if(m.mat==Table||m.mat==Floor||m.mat==Wall||m.mat==Room)
+      c=mix(c,C{151,162,169},soften*(.49f+.55f*m.rim));
      if(bulbs>0){
-      auto l=read(&f.nightKey[i*4])*(1.f/104);
-      C lit=v*l;
-      lit=lit*(1-.28f*safe);
-      if(y>575&&paint[i].mat==Table)lit=lit+C{12,11,8}*(pendingWet*paint[i].fill);
-      lit=lit+C{35,23,10}*(material.glow+.27f*material.fill);
-      if(material.mat==Lamp)lit={255,244,210};
-      c=mix(c,lit,bulbs*(.97f-.32f*key.light));
+      // Two broad fittings. Use the old night painting as a *bounded*
+      // modulation of the incident light, never as a per-channel multiplier.
+      auto l=read(&f.nightKey[i*4]);
+      float wash=.54f+.33f*m.fill+.12f*sat((l.g-52)/122);
+      C lit=v*C{1.03f,.91f,.74f}*wash+C{13,14,19};
+      if(m.mat==Board)lit=lit*C{.91f,.97f,1.f}+C{1,6,4};
+      if(m.mat==Floor)lit=lit*.85f+C{14,9,5}*m.fill;
+      lit=lit+C{111,78,36}*m.glow+C{21,11,3}*(m.fill*m.fill);
+      if(m.mat==Lamp)lit={255,247,211};
+      c=mix(c,lit,bulbs*(1-.51f*key.light)) + C{43,26,9}*(m.glow*bulbs*key.light);
      }
      if(paint[i].mat==Glass){
-      float cloud=sm(.25f,.97f,pendingCloud);
-      C glass=mix(v,C{154,172,182},cloud*(v.b>v.g?.96f:.29f));
-      c=glass*key.hemi+C{20,7,2}*key.gold;
+      float cloud=sm(.25f,.90f,pendingCloud);
+      float air=sm(-11,12,v.b-v.g);
+      C canopy=v*mix(C{.89f,.74f,.77f},C{.78f,.93f,.91f},key.season)*key.hemi;
+      C glass=mix(canopy,mix(key.upper,key.lower,.73f),air*.91f);
+      C grey=mix(C{32,46,69},C{161,178,188},key.light);
+      c=mix(glass,grey,cloud*(.45f+.55f*air))+C{19,12,6}*bulbs;
      }
      if(paint[i].mat==Board)c=c*(1-safe*std::max(0.f,1.f-93.f/std::max(1.f,c.g)));
      write(dest,c);
@@ -106,14 +168,14 @@ struct Atmosphere:Stage{
   // Reuse the slow canopy pass while glazing and the clock keep animating.
   // Never reuse a sunlit frame across a visibility boundary or a time jump.
   bool visible=shadow>0&&!rays.empty();
-  if(visible&&(projectionDirty||elapsed-projectedAt>=.12f||fabsf(shadow-projectedStrength)>.025f)){
+  if(visible&&(projectionDirty||elapsed-projectedAt>=.095f||fabsf(shadow-projectedStrength)>.025f)){
    projected=still;
    projectedAt=elapsed;projectedStrength=shadow;projectionDirty=false;
    float slide[512],lift[512],veil[512],wave[512];
    for(int i=0;i<512;i++){
     slide[i]=4*sinf(air+i*.024f);
     lift[i]=2*cosf(air*.74f+i*.045f);
-    veil[i]=1-sm(305,424,i)*(.26f+.065f*pane.sway+.075f*sinf(i*.19f+pane.sway));
+    veil[i]=1-sm(290,427,i+pane.sway*8)*(.30f+.05f*pane.sway+.09f*sinf(i*.19f+pane.sway));
     wave[i]=1-w.cloud*(.38f+.34f*sinf(i*.024f+elapsed*.22f));
    }
    pair.pass(int(rays.size()),[&](int b,int e){
@@ -123,20 +185,21 @@ struct Atmosphere:Stage{
      float d=dapple(q.u+slide[int(q.v)],q.v+lift[int(q.u)]);
      float transmission=veil[int(q.u)];
      float cloudShade=wave[int((q.u*.014f+q.v*.004f)/.024f)];
-     float foliage=.49f+.35f*s.season;
+     float foliage=.42f+.44f*s.season;
      float k=q.weight*(1-foliage*(1-d))*transmission*cloudShade*shadow;
      auto ptr=&projected[q.p];C c=read(ptr);
      if(paint[pixel].mat==Board)k*=1-.72f*box(pixel%W,617,1145,66);
-     if(paint[pixel].mat==Floor)k*=1.29f;
-     C incident=(C{78,64,45}+c*.06f)*s.beam*k;
+     if(paint[pixel].mat==Floor)k*=1.36f;
+     if(paint[pixel].mat==Table)k*=1.28f;
+     C incident=(C{96,102,56}+c*.045f)*s.beam*k;
      // Channel headroom keeps highlights on the wood and paper.
      C room=C{255,255,255}-c;
-     write(ptr,c+incident*C{sat(room.r*.009f),sat(room.g*.009f),sat(room.b*.009f)});
+     write(ptr,c+incident*C{sat(room.r*.012f),sat(room.g*.011f),sat(room.b*.009f)});
     }
    });
   }
   out=visible?projected:still;
-  pane.draw(out,s,w,dt,elapsed,field.wet,field.cover,force,open,water,bearing);
+  pane.draw(out,s,w,dt,elapsed,field.wet,field.cover,force,open,water,bearing,pair);
   hands(out,utc,s);
   return s;
  }

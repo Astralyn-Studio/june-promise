@@ -75,7 +75,7 @@ struct Sky {
   beam=mix(mix(C{1.28f,.60f,.23f},C{1.32f,.47f,.16f},dusk),C{1.0f,.85f,.59f},sm(0,37,alt));
  }
 };
-enum Mat : uint8_t {Room,Board,Wall,Wood,Floor,Door,Table,Glass,Lamp};
+enum Mat : uint8_t {Room,Board,Wall,Wood,Floor,Door,Table,Glass,Lamp,Steel};
 struct Paint {
  C albedo;
  float rim,fill,glow;
@@ -136,7 +136,7 @@ struct RoomModel{
     a.mat=Wood;z=.61f;h=(658-y)/145.f+.14f;k=.87f;
     if(y>533)c=mix(c,C{182,124,94}+white*(grain+9*(noise(x*.2f,y*.003f)-.5f)),sm(112,141,g)*sm(140,187,r));
    }
-   if(y>=640&&y<711&&x>701&&x<=933){
+   if(y>=640&&y<660&&x>701&&x<=933){
     X=3.5f+(x-842)/180.f;z=.34f+(y-640)*.014f;h=.12f;
     a.mat=Wood;k=.79f;
     float edge=sm(692,689,y)*sm(649,655,y);
@@ -144,9 +144,9 @@ struct RoomModel{
     else if(y>652&&y<690)c=C{193,132,99}+white*(grain+4*sin(y*.28f)+5*edge);
     else if(y>=696)c=mix(c,C{135,88,75}+white*grain,sm(126,161,r));
    }
-   if(y>=713&&x>698-(y-711)*.50&&x<934+(y-711)*.48){
-    z=1.2f+4.1f*(y-711)/(y-460.f);
-    X=3.5f+(x-837)/(170.f+(y-710)*.56f);h=0;a.mat=Floor;k=sm(74,145,r);
+   if(y>=660&&x>706-(y-660)*.38&&x<923+(y-660)*.39){
+    z=5.84f*(y-660)/(y-473.f);
+    X=3.5f+(x-837)/(155.f+(y-660)*.74f);h=0;a.mat=Floor;k=sm(80,142,r)*(1-box(x,819,882,11)*box(y,822,865,10)*sm(204,231,r));
     float m=sm(-66,-38,g-b)*sm(100,146,r);
     c=mix(c,C{145,148,194}+white*(grain+4*sin(x*.034f)-18*bell((x-831)/1.6f,0)),m);
    }else if(isdesk&&!(x>703&&x<=933&&y<711)&&!(x>1519&&y<622)){
@@ -158,7 +158,7 @@ struct RoomModel{
      ||(y>=692&&y<=732&&x>1490&&x<1652);
     a.mat=Table;z=std::max(.64f,1.2f+(y-568)*.015f);
     X=3.48f+(x-836)/(164.f+std::max(0,y-575)*.78f);h=.76f;
-    k=sm(113,176,g)*.95f;
+    k=sm(113,176,g)*(book?.48f:.95f);
     if(!book){
      float warm=sm(180,228,g)*sm(195,241,r);
      float contrast=std::min(190.f,b)-160;
@@ -186,6 +186,7 @@ struct RoomModel{
     a.rim+=.24f*bell(la/212.f,0);
    }
    if(a.mat==Floor)a.fill+=.27f*bell((x-826)/108.f,(y-820)/179.f);
+   if(a.mat==Room&&y>581&&b>r+18&&b>g+7&&r<165)a.mat=Steel;
    a.albedo=c;
    if(k>0&&X>0)surfaces.push_back({i,X,z,h,k});
   }

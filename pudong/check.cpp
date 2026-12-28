@@ -113,6 +113,51 @@ int main(){
   finish.compose(f,stage,sky,out,0,Options{},2,1,.95f);
   assert(first!=finish.canvas);
  }
+ // Switch quality in the middle of a date crossfade. Old byte offsets must
+ // never reach the smaller canvas, even when a prior transition is active.
+ finish.configure(f,2);finish.compose(f,stage,sky,out,50,Options{},3,.45f,.9f);
+ finish.configure(f,0);finish.compose(f,stage,sky,out,49,Options{},4,.5f,.9f);
+ assert(finish.prior.ink.empty());
+ Options blank;blank.visible=0;
+ finish.compose(f,stage,sky,out,0,blank,5,1,1);
+ auto noInk=finish.canvas;
+ finish.compose(f,stage,sky,out,0,blank,5,1,1);
+ assert(finish.canvas==noInk);
+ // Compare incremental refresh with the full image, including every strip
+ // on the boundary of the gauze rectangle. Equivalent to GDI update coverage.
+ for(int t=0;t<8;t++){
+  auto key=stage.frame(f,out,utc,260,0,trial(7),.08f,.4f);
+  finish.compose(f,stage,key,out,0,blank,5,1,1);
+  for(auto r:finish.updates){
+   assert(r.x>=0&&r.y>=0&&r.x+r.w<=finish.width&&r.y+r.h<=finish.height);
+   for(int j=0;j<r.h;j++){
+    auto pos=((r.y+j)*finish.width+r.x)*4;
+    memcpy(noInk.data()+pos,finish.canvas.data()+pos,r.w*4);
+   }
+  }
+  assert(noInk==finish.canvas);
+  finish.refresh=true;
+  finish.compose(f,stage,key,out,0,blank,5,1,1);
+  assert(noInk==finish.canvas);
+ }
+ auto& pane=stage.pane;
+ assert(!pane.drops.empty());
+ Bytes drops=out;
+ light::Finish::beads(stage,sky,out,drops,light::W,light::H);
+ int beads=0;
+ for(int i=0;i<light::N;i++)if(memcmp(&out[4*i],&drops[4*i],4)){
+  ++beads;assert(pane.paneWet(i%light::W,i/light::W,true));
+ }
+ assert(beads>0);
+ auto before=stage.level;
+ auto switching=stage.frame(f,out,utc,260,2,trial(1),.08f,.01f);
+ assert(switching.lamp>0&&switching.lamp<before);
+ assert(!pane.drops.empty()&&stage.field.wet>.7f);
+ stage.water=false;
+ stage.frame(f,out,utc,260,2,trial(1),.08f,.01f);
+ assert(pane.drops.empty());
+ for(float d:pane.dew)assert(d==0);
+ std::cout<<"Resolution crossfade, blank board, dirty rectangles, wet-glass clipping, lamp fade and clearing passed\n";
  std::cout<<"Quality switching, wet pane, reference coordinates, 330-degree projection and incidence boundaries passed\n";
  std::cout<<checks<<" solar samples, 9 scenes, precipitation, stale data, smoothing, wetness, location and date checks passed.\n";
 }

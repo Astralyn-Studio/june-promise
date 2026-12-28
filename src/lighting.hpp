@@ -62,12 +62,17 @@ struct Stage:RoomModel{
    // A ray only lights a receiver if its wall intersection passes through glazing.
    float u=q.z+q.x*s.along,v=q.height+q.x*s.down;
    if(u<-.04f||u>8.7f||v<.8f||v>3.6f)continue;
-   float soft=.028f+.014f*q.x;
+   // Project the solar disc and add a small allowance for rough receivers.
+   float soft=.014f+.0085f*q.x/std::max(.36f,s.orientation);
    float open=box(v,.94f,3.34f,soft)*box(u,.23f,8.22f,soft);
    float pane=std::abs(u-1.36f*roundf(u/1.36f));
    open*=sm(.042f-soft,.042f+soft,pane)*sm(.056f-soft,.056f+soft,abs(v-2.56f));
    if(open<.001f)continue;
-   float screen=1-.5f*sm(6.4f,8.1f,u);
+   // Recessed glazing, stile and lower sash. No shadow texture is
+   // painted into the frame when the sun leaves the opening.
+   float screen=(1-.36f*sm(6.4f,8.1f,u))*(1-.41f*box(v,1.00f,1.09f,soft));
+   if(paint[q.i].mat==Floor||paint[q.i].mat==Table)
+    screen*=.5f+.66f*sm(0,.54f,s.down);
    rays.push_back({4*q.i,q.accept*open*screen,u*50.f+31,v*81.f+73});
   }
  }
