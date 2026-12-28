@@ -25,7 +25,7 @@ jobs:
       - name: Install existing build dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git g++ g++-mingw-w64-x86-64-posix libzstd-dev unzip zip
+          apt-get install -y --no-install-recommends ca-certificates git g++ g++-mingw-w64-x86-64-posix libzstd-dev unzip python3
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
@@ -58,14 +58,13 @@ jobs:
             grep -q 'PE32+' build/imports.txt
             cd portable
             cp ../p5/WINDOWS.md WINDOWS.md
-            export LC_ALL=C TZ=UTC
+            export LC_ALL=C.UTF-8 TZ=UTC
             sha256sum -- * > ../SHA256SUMS
             mv ../SHA256SUMS SHA256SUMS
             touch -d "$release_date" -- *
             sha256sum -c SHA256SUMS
             mkdir -p ../../release
-            find . -maxdepth 1 -type f -printf '%f\n' |
-              LC_ALL=C sort | zip -q -X ../../release/JunePromise-P5-x64.zip -@
+            python3 ../../.github/release/package.py . ../../release/JunePromise-P5-x64.zip
           )
           cd release
           unzip -t JunePromise-P5-x64.zip
