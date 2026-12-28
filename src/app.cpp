@@ -416,7 +416,7 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM a,LPARAM b){
   if(a==WTS_CONSOLE_CONNECT||a==WTS_REMOTE_CONNECT)d.disconnected=false;
   if(!d.suspended()){app.synchronize(true);app.lastCalendar=-2;}
   d.next=0;app.dirty=true;return 0;
- case WM_SIZE:app.w=LOWORD(b);app.h=HIWORD(b);app.dirty=true;return 0;
+ case WM_SIZE:app.display.rebind=true;app.w=LOWORD(b);app.h=HIWORD(b);app.dirty=true;return 0;
  case WM_DPICHANGED:{
   if(d.wanted){d.detach();d.next=0;}
   auto r=(RECT*)b;
@@ -505,6 +505,11 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
   if(backend>=0)app.desk.backend=backend;
   if(eco)app.desk.quiet=true;
   if(switchCount)switchLog=_wfopen(L"switches.csv",L"wb");
+  // WGL may retain the windowed back buffer until its first swap. Bind
+  // only after the final client size is established on fullscreen startup.
+  if((fullscreen||app.pref.startFull)&&(!asWallpaper||seconds)){
+   ShowWindow(app.win,SW_SHOW);app.fullscreen();
+  }
   app.display.setup(app.win,app.film->width,app.film->height,app.desk.backend);
   if(seconds){app.autoTest=true;app.stats.begin(seconds);if(meter::enabled)app.stats.warm=1.5;}
   app.scene=std::make_unique<light::Atmosphere>(*app.film);app.previewStart=now();
@@ -512,8 +517,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
   if(asWallpaper&&!seconds)wallpaper();
   else{
    if(!snapshot)app.render(now());
-   ShowWindow(app.win,SW_SHOW);
-   if(fullscreen||app.pref.startFull)app.fullscreen();
+   if(!app.full)ShowWindow(app.win,SW_SHOW);
   }
   timeBeginPeriod(1);app.run();timeEndPeriod(1);
  }catch(const std::exception&){

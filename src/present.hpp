@@ -79,7 +79,10 @@ struct Presenter {
   if(backend==preference)return;
   close();setup(window,width,height,backend);
  }
+ bool rebind=false;
  bool current(){
+  if(rebind&&rc&&wglGetCurrentContext()==rc)wglMakeCurrent(nullptr,nullptr);
+  rebind=false;
   if(rc&&wglGetCurrentContext()!=rc&&!wglMakeCurrent(dc,rc))dropGL();
   return rc!=nullptr;
  }

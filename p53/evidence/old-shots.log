@@ -1,0 +1,9 @@
+preset=1 frames=1 render_ms=32.980 res=1920x1080 merges=0 bearing=330 projected_pixels=389427
+preset=4 frames=1 render_ms=37.154 res=1920x1080 merges=37 bearing=330 projected_pixels=0
+preset=1 frames=1 render_ms=50.584 res=2560x1440 merges=0 bearing=330 projected_pixels=389427
+preset=4 frames=1 render_ms=48.891 res=2560x1440 merges=37 bearing=330 projected_pixels=0
+preset=1 frames=1 render_ms=77.490 res=3840x2160 merges=0 bearing=330 projected_pixels=389427
+preset=4 frames=1 render_ms=79.779 res=3840x2160 merges=37 bearing=330 projected_pixels=0
+preset=1 frames=1 render_ms=32.865 res=1920x1080 merges=0 bearing=330 projected_pixels=0
+preset=3 frames=1 render_ms=32.496 res=1920x1080 merges=0 bearing=330 projected_pixels=0
+preset=5 frames=1 render_ms=52.980 res=1920x1080 merges=0 bearing=330 projected_pixels=0
