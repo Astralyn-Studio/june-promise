@@ -1,0 +1,90 @@
+name: Publish Windows x64 preview
+
+on:
+  push:
+    branches: [dev/p5-light-and-weather]
+    paths:
+      - .github/release/preview.env
+      - .github/release/NOTES.md
+      - .github/workflows/windows-preview.yml
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: windows-preview-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    permissions:
+      contents: read
+    steps:
+      - name: Install existing build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git g++ g++-mingw-w64-x86-64-posix libzstd-dev unzip zip
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+        env:
+          GIT_LFS_SKIP_SMUDGE: '1'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.3'
+      - name: Build and verify Windows x64 package
+        shell: bash
+        run: |
+          set -euo pipefail
+          source .github/release/preview.env
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview([.][0-9]+)?$ ]]
+          [[ "$TARGET" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$TARGET" HEAD
+          git worktree add --detach release-source "$TARGET"
+          (
+            cd release-source
+            npm install --no-save --no-package-lock sharp@0.35.5
+            bash build.sh
+            bash pudong/check.sh
+            if [[ -n "${EXPECTED_EXE_SHA256:-}" ]]; then
+              printf '%s  %s\n' "$EXPECTED_EXE_SHA256" portable/JunePromise.exe | sha256sum -c -
+            fi
+            grep -q 'PE32+' build/imports.txt
+            cd portable
+            cp ../p5/WINDOWS.md WINDOWS.md
+            sha256sum -- * > ../SHA256SUMS
+            mv ../SHA256SUMS SHA256SUMS
+            sha256sum -c SHA256SUMS
+            mkdir -p ../../release
+            find . -maxdepth 1 -type f -printf '%f\n' |
+              LC_ALL=C sort | zip -q -X ../../release/JunePromise-P5-x64.zip -@
+          )
+          cd release
+          unzip -t JunePromise-P5-x64.zip
+          sha256sum JunePromise-P5-x64.zip > SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-x64-preview
+          path: release/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: windows-x64-preview
+          path: release
+      - name: Publish and verify pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/release/publish-preview.sh
