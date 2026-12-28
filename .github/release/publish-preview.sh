@@ -33,7 +33,7 @@ verify_assets() {
 
 if [[ -z "$metadata" ]]; then
   gh release create "$TAG" --repo "$repo" --target "$TARGET" --draft \
-    --prerelease --latest=false --title "《六月之约》$TAG · 光落窗前" \
+    --prerelease --latest=false --title "《六月之约》$TAG · 渲染革新" \
     --notes-file .github/release/NOTES.md
   metadata="$(gh release view "$TAG" --repo "$repo" \
     --json isDraft,isPrerelease,targetCommitish,assets |
