@@ -1,0 +1,3 @@
+preset=-1 frames=720 render_ms=50.309 res=1920x1080 merges=60
+preset=-2 frames=540 render_ms=93.295 res=1920x1080 merges=0
+preset=-4 frames=300 render_ms=69.297 res=1920x1080 merges=0

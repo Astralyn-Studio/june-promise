@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="882" height="1322" viewBox="0 0 384 576" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="light" x2=".83" y2="-.46" x1=".15" y1=".48">
+   <stop stop-color="#f7f9ff" stop-opacity=".52"/>
+   <stop offset=".19" stop-color="#ebf1ff" stop-opacity=".39"/>
+   <stop offset=".24" stop-color="#fff" stop-opacity=".7"/>
+   <stop offset=".41" stop-color="#fff" stop-opacity=".43"/>
+   <stop offset=".48" stop-color="#fff" stop-opacity=".63"/>
+   <stop offset=".75" stop-color="#fcfdff" stop-opacity=".32"/>
+   <stop offset="1" stop-color="#fff" stop-opacity=".67"/>
+  </linearGradient>
+  <pattern id="threads" width="1.65" height="2.14" patternUnits="userSpaceOnUse" patternTransform="skewX(19)">
+   <path d="M0 0V2.14M0 0H1.65" stroke="#fff" stroke-width=".48" opacity=".18"/>
+  </pattern>
+  <path id="veil" d="M-20 -5 H22 C69 133 139 192 194 325 S344 436 334 510 C265 477 250 536 194 553 S91 502 61 494 Q8 518 -20 501Z"/>
+ </defs>
+ <use href="#veil" fill="url(#light)" stroke="white" stroke-opacity=".82" stroke-width="1.35"/>
+ <use href="#veil" fill="url(#threads)"/>
+ <g fill="#fff" opacity=".32">
+  <path d="M-2 -5 C27 155 98 305 309 461 C100 333 59 243 -4 75Z"/>
+  <path d="M13 1 Q70 216 149 298 Q53 222 13 1"/>
+  <path d="M-5 222 Q77 419 224 486 Q101 459 -5 269"/>
+  <path d="M-6 324 Q38 428 142 506 Q42 462 -7 374"/>
+  <path d="M0 478 C67 456 97 482 165 531 Q190 550 214 533 Q181 564 136 525 T0 478"/>
+ </g>
+ <g fill="none" stroke="white" stroke-linecap="round">
+  <path d="M-9 143 C84 373 196 401 297 466 M-6 76 Q79 307 200 382 M1 217 Q56 364 168 448" opacity=".41" stroke-width=".66"/>
+  <path d="M-10 487 C44 522 58 446 151 496 S267 424 334 495" opacity=".78" stroke-width="2"/>
+  <path d="M-10 480 C44 515 58 439 151 489 S267 417 333 488" opacity=".7" stroke-width=".72"/>
+  <path d="M-10 483 C44 518 58 442 151 492 S267 420 333 491" opacity=".69" stroke-width=".69" stroke-dasharray="1.2 1.85"/>
+  <path d="M71 494 C145 540 164 563 214 540 S276 474 333 504" opacity=".87" stroke-width="1"/>
+  <path d="M77 494 C145 536 164 559 214 536 S276 470 333 500" opacity=".68" stroke-width=".56" stroke-dasharray="1.1 1.55"/>
+ </g>
+</svg>

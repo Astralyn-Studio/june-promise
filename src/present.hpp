@@ -52,8 +52,12 @@ struct Presenter {
   }
   (void)h;
  }
- void composite(const uint32_t* data,int a,int b,int w,int h){
+ void composite(const uint32_t* data,int a,int b,int w,int h,bool fill=false){
   auto v=june::fit(w,h);
+  if(fill){
+   int wide=std::max(w,(h*16+8)/9),high=std::max(h,(w*9+15)/16);
+   v={(w-wide)/2,(h-high)/2,wide,high};
+  }
   if(rc){
    if(!panel)glGenTextures(1,&panel);
    glBindTexture(GL_TEXTURE_2D,panel);
@@ -74,20 +78,17 @@ struct Presenter {
    if(glGetError()==GL_NO_ERROR&&SwapBuffers(dc))return;
    releasePanel();dropGL();
   }
-  PatBlt(dc,0,0,w,v.y,BLACKNESS);PatBlt(dc,0,v.y+v.h,w,h-v.y-v.h,BLACKNESS);
-  PatBlt(dc,0,v.y,v.x,v.h,BLACKNESS);PatBlt(dc,v.x+v.w,v.y,w-v.x-v.w,v.h,BLACKNESS);
+  if(v.y>0){PatBlt(dc,0,0,w,v.y,BLACKNESS);PatBlt(dc,0,v.y+v.h,w,h-v.y-v.h,BLACKNESS);}
+  if(v.x>0){PatBlt(dc,0,v.y,v.x,v.h,BLACKNESS);PatBlt(dc,v.x+v.w,v.y,w-v.x-v.w,v.h,BLACKNESS);}
   bitmap.bmiHeader.biWidth=a;bitmap.bmiHeader.biHeight=-b;
   if(a==v.w&&b==v.h)SetDIBitsToDevice(dc,v.x,v.y,a,b,0,0,0,b,data,&bitmap,DIB_RGB_COLORS);
   else StretchDIBits(dc,v.x,v.y,v.w,v.h,0,0,a,b,data,&bitmap,DIB_RGB_COLORS,SRCCOPY);
  }
  void close(){releasePanel();dropGL();if(dc)ReleaseDC(window,dc);dc=nullptr;}
- void present(const june::Bytes& data,int w,int h,bool force,bool fill=false){
+ void present(const june::Bytes& data,int w,int h,bool force){
   if(!dc||!w||!h)return;
   auto v=june::fit(w,h);
-  if(fill){
-   int a=std::max(w,(h*16+8)/9),b=std::max(h,(w*9+15)/16);
-   v={(w-a)/2,(h-b)/2,a,b};
-  }
+
   if(rc){
    glClearColor(.035f,.075f,.09f,1);glClear(GL_COLOR_BUFFER_BIT);
    glViewport(v.x,h-v.h-v.y,v.w,v.h);
@@ -99,8 +100,8 @@ struct Presenter {
    if(glGetError()==GL_NO_ERROR&&SwapBuffers(dc))return;
    dropGL();
   }
-  PatBlt(dc,0,0,w,v.y,BLACKNESS);PatBlt(dc,0,v.y+v.h,w,h-v.y-v.h,BLACKNESS);
-  PatBlt(dc,0,v.y,v.x,v.h,BLACKNESS);PatBlt(dc,v.x+v.w,v.y,w-v.x-v.w,v.h,BLACKNESS);
+  if(v.y>0){PatBlt(dc,0,0,w,v.y,BLACKNESS);PatBlt(dc,0,v.y+v.h,w,h-v.y-v.h,BLACKNESS);}
+  if(v.x>0){PatBlt(dc,0,v.y,v.x,v.h,BLACKNESS);PatBlt(dc,v.x+v.w,v.y,w-v.x-v.w,v.h,BLACKNESS);}
   scale.sample(data,width,height,v.w,v.h,force,[&](int x,int y,int a,int b,const void* pixels){
    bitmap.bmiHeader.biWidth=a;bitmap.bmiHeader.biHeight=-b;
    SetDIBitsToDevice(dc,v.x+x,v.y+y,a,b,0,0,0,b,pixels,&bitmap,DIB_RGB_COLORS);

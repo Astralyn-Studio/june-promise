@@ -10,7 +10,7 @@ struct Internet{
  ~Internet(){if(h)WinHttpCloseHandle(h);}
 };
 inline std::string fetch(Point p){
- Internet client{WinHttpOpen(L"JunePromise/0.5 (personal desktop)",WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,nullptr,nullptr,0)};
+ Internet client{WinHttpOpen(L"JunePromise/0.6 (personal desktop)",WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,nullptr,nullptr,0)};
  if(!client.h)return {};
  WinHttpSetTimeouts(client.h,3500,4000,4000,5000);
  Internet server{WinHttpConnect(client.h,L"api.open-meteo.com",443,0)};

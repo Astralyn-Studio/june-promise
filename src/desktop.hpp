@@ -40,7 +40,11 @@ struct Desktop {
      !FindWindowExW(icons,nullptr,L"SysListView32",nullptr)||!IsWindowVisible(parent))return false;
   HWND front=GetParent(icons);
   if(pid(front)!=p)return false;
-  if(child&&(GetParent(child)!=parent||pid(child)!=GetCurrentProcessId()))return false;
+  if(child){
+   RECT rect{};
+   if(GetParent(child)!=parent||pid(child)!=GetCurrentProcessId()||
+      !GetWindowRect(child,&rect)||!EqualRect(&area,&rect))return false;
+  }
   if(parent==shell)
    return front==shell&&GetParent(back)==shell&&above(icons,back)&&
           (!child||(above(icons,child)&&above(child,back)));
@@ -138,8 +142,7 @@ struct Desktop {
   if(!SetWindowPos(child,parent==back?HWND_BOTTOM:icons,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE)||!valid()){
    detach();return false;
   }
-  RECT actual{};
-  if(!GetWindowRect(child,&actual)||!EqualRect(&area,&actual)){detach();return false;}
+
   canvas.setup(child,1672,941,true);
   if(!canvas.dc){detach();return false;}
   ShowWindow(child,SW_SHOWNOACTIVATE);

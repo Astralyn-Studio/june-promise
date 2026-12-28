@@ -11,7 +11,7 @@
 #include <cstdio>
 #include <memory>
 #include "present.hpp"
-#include "pudong.hpp"
+#include "finish.hpp"
 #include "sync.hpp"
 using namespace june;
 using std::wstring;
@@ -57,14 +57,14 @@ struct Stats{
   }
  }
  bool ready() const{return active&&start>0&&previous-start>=limit;}
- bool write(const wstring& file,const Presenter& display,int w,int h,int dpi,bool fs){
+ bool write(const wstring& file,const Presenter& display,int w,int h,int dpi,bool fs,int compositionWidth){
   active=false;if(times.empty())return false;
   FILE* f=_wfopen(file.c_str(),L"wb");if(!f)return false;
   double elapsed=previous-start,pct=100*(cpu()-c0)/elapsed;
   std::sort(times.begin(),times.end());std::sort(render.begin(),render.end());
   size_t i=(times.size()-1)*95/100;
-  fprintf(f,"renderer,client_w,client_h,dpi,fullscreen,elapsed_s,intervals,present_fps,skipped_source_frames,interval_p95_ms,interval_max_ms,render_p95_ms,cpu_pct_of_one_core,peak_working_set_MiB,peak_private_MiB\r\n");
-  fprintf(f,"\"%s\",%d,%d,%d,%d,%.3f,%zu,%.3f,%d,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f\r\n",display.driver.c_str(),w,h,dpi,int(fs),elapsed,times.size(),times.size()/elapsed,dropped,times[i],times.back(),render[i],pct,peak/1048576.,priv?priv/1048576.:-1.);
+  fprintf(f,"renderer,client_w,client_h,dpi,fullscreen,elapsed_s,intervals,present_fps,skipped_source_frames,interval_p95_ms,interval_max_ms,render_p95_ms,cpu_pct_of_one_core,peak_working_set_MiB,peak_private_MiB,composition_width\r\n");
+  fprintf(f,"\"%s\",%d,%d,%d,%d,%.3f,%zu,%.3f,%d,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,%d\r\n",display.driver.c_str(),w,h,dpi,int(fs),elapsed,times.size(),times.size()/elapsed,dropped,times[i],times.back(),render[i],pct,peak/1048576.,priv?priv/1048576.:-1.,compositionWidth);
   return fclose(f)==0;
  }
 };
@@ -72,6 +72,7 @@ struct App{
  Desktop desk;
  HINSTANCE inst{}; HWND win{}; Presenter display;
  std::unique_ptr<Film> film;
+ light::Finish finish;int revision=0;
  Chalk ink,old;Bytes picture;
  int shown=-1,w=0,h=0;
  Options opt; Preferences pref;
@@ -156,7 +157,7 @@ struct App{
   if(!opt.visible)s+=L"   ·   净板";
   else if(!opt.target)s+=L"   ·   演示 128 天，按 S 设置考试日期";
   else s+=L"   ·   上海时间   "+std::to_wstring(shown)+L" 天";
-  s+=L"      F11 全屏    右键菜单";
+  s+=L"      F11 全屏    D 桌面";
   if(paused)s+=L"   |   暂停";
   if(stats.active)s+=L"   |   性能采样中";
   SetWindowTextW(win,s.c_str());
@@ -164,7 +165,7 @@ struct App{
  void calendar(bool force=false){
   int n=days(opt.target,std::time(nullptr));if(n<0)n=128;
   if(n!=shown||force){
-   old=std::move(ink);ink.build(*film,n,opt);transition=shown<0||!pref.fade||!pref.motion||force?-5:now();shown=n;dirty=true;caption();
+   revision++;old=std::move(ink);ink.build(*film,n,opt);transition=shown<0||!pref.fade||!pref.motion||force?-5:now();shown=n;dirty=true;caption();
   }
  }
  void bounds(){
@@ -202,18 +203,32 @@ struct App{
   float opacity=std::min(1.f,.79f+.21f*sky.light+.11f*sky.lamp);
   float a=std::clamp(float((t-transition)/.8),0.f,1.f);
   a=a*a*(3-2*a);
-  if(a<1)old.draw(picture,(1-a)*opacity);
-  ink.draw(picture,a*opacity);
-  if(desk.child){
+  bool panel=panelActive()&&!desk.child;
+  if(panel){
+   light::Finish::cloth(*film,scene->pane,picture,light::W,light::H,scene->pair);
+   if(a<1)old.draw(picture,(1-a)*opacity);
+   ink.draw(picture,a*opacity);
+   if(!overlay(t,utc))display.present(picture,w,h,true);
+   finish.refresh=true;
+  }else{
    auto rect=desk.area;
-   desk.canvas.present(picture,rect.right-rect.left,rect.bottom-rect.top,dirty||desk.dirty,desk.fill);
+   int dw=desk.child?rect.right-rect.left:w,dh=desk.child?rect.bottom-rect.top:h;
+   int quality=desk.quiet||desk.onBattery?1:desk.quality;
+   finish.configure(*film,light::Finish::level(dw,dh,quality));
+   bool redraw=dirty||desk.dirty||finish.refresh;
+   finish.compose(*film,*scene,sky,picture,shown,opt,revision,a,opacity);
+   auto& target=desk.child?desk.canvas:display;
+   auto data=(const uint32_t*)finish.canvas.data();
+   if(!redraw&&!target.rc&&finish.width==dw&&finish.height==dh)
+    target.refresh(data,dw,dh,finish.updates);
+   else target.composite(data,finish.width,finish.height,dw,dh,desk.child&&desk.fill);
    desk.dirty=false;
-  }else if(!overlay(t,utc))display.present(picture,w,h,dirty);
+  }
   dirty=false;lastDraw=t;
   double end=now();stats.frame(end,end-begin,skipped);
   if(stats.ready()){
    wstring report=autoTest?L"metrics.csv":directory+L"\\metrics.csv";
-   bool ok=stats.write(report,display,w,h,dpi(),full);
+   bool ok=stats.write(report,display,w,h,dpi(),full,finish.width);
    if(autoTest){quit=true;exitCode=ok?0:4;return;}
    caption();
    notifyUser(ok);
@@ -273,6 +288,7 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM a,LPARAM b){
   auto r=(RECT*)b;
   if(app.full)app.bounds();else SetWindowPos(h,nullptr,r->left,r->top,r->right-r->left,r->bottom-r->top,SWP_NOZORDER|SWP_NOACTIVATE);
   app.dirty=true;return 0;}
+ case WM_SETTINGCHANGE:if(a!=SPI_SETWORKAREA)break;[[fallthrough]];
  case WM_DISPLAYCHANGE:d.detach();d.next=0;if(app.full)app.bounds();app.dirty=true;return 0;
  case WM_POWERBROADCAST:
   if(a==PBT_APMSUSPEND){d.sleeping=true;return TRUE;}

@@ -1,0 +1,2 @@
+synthetic classic: reject missing list, 12 attach/detach, input passthrough, invalidation and parent loss passed
+synthetic raised: reject missing list, 12 attach/detach, input passthrough, invalidation and parent loss passed

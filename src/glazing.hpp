@@ -3,14 +3,22 @@
 namespace june::light {
 constexpr int GW=384,GH=576;
 inline bool glassAt(int x,int y){
- if(x<0||x>298||y<13+.465f*x||y>541-.107f*x)return false;
+ if(x<0||x>298||y<13+.465f*x||y>540-.107f*x)return false;
  return !(x>=3&&x<=21)&&!(x>=117&&x<=134)&&!(x>=258&&x<=272&&y>229)
-  &&fabsf(y-122-.375f*x)>12;
+  &&fabsf(y-124-.371f*x)>8.8f;
 }
 // Water is stored in coordinates of the pane, never in room coordinates.
 struct Drop{float x,y,r,v=0;};
 struct Glazing{
  const Bytes& window;
+ bool nativeCloth=false;
+ float offsetX[GH]{},offsetY[GH]{};
+ C fabric{};
+ unsigned merges=0;
+ bool paneWet(int x,int y,bool open)const{
+  // The narrow vent to the right of the casement is open to the air.
+  return glassAt(x,y)&&!(open&&x>=273&&y>=237);
+ }
  Bytes mask,sky,leafEdge;
  std::vector<float> veil,dew;
  std::vector<Drop> drops;
@@ -21,13 +29,18 @@ struct Glazing{
  struct Flake{float x,y,z,a;};
  std::vector<Flake> fall;
  Glazing(const Film& f):window(f.base),mask(GW*GH),sky(GW*GH),leafEdge(GW*GH),veil(GW*GH),dew(GW*GH){
+  nativeCloth=!f.cloth.empty();
   for(int n=0;n<2100;n++)fall.push_back({rnd()*310,rnd()*570,rnd(),rnd()*6.28f});
+  // Surveyed ridge line and window coordinates on the clean plate.
+  constexpr float ridge[]={354,352,347,352,358,353,352,347,352,350,344,340,346,351,344,341,345};
   for(int y=0;y<GH;y++)for(int x=0;x<GW;x++){
    int i=y*GW+x;
    auto c=read(&window[i*4]);auto a=read(&f.plate[4*(y*W+x)]);
    mask[i]=glassAt(x,y);
-   sky[i]=mask[i]&&y<345&&c.b>c.r+7&&c.b>c.g;
-   leafEdge[i]=mask[i]&&(c.g>c.b+10||c.g>c.r+24);
+   int col=std::min(x/21,15);
+   float horizon=mix(ridge[col],ridge[col+1],float(x%21)/21);
+   leafEdge[i]=mask[i]&&(c.g>c.b+8||(c.g>c.r+21&&c.g>c.b-11));
+   sky[i]=mask[i]&&y<horizon&&!leafEdge[i]&&c.b>c.r-6;
    // Recover gauze opacity from clean and veiled radiance, limiting residuals at mullions.
    float top=20+0.25f*y+.00055f*y*y+.014f*std::max(y-380,0)*std::max(y-380,0);
    float zone=sm(top+18,top-8,x)*sm(562,549,y)*sm(342,331,x);
@@ -45,10 +58,14 @@ struct Glazing{
   float gust=noise(18+t*.74f,2.35f)*2-1;
   float target=std::min(2.f,breeze)*(.7f*gust+.36f*sinf(phase)+.18f*cosf(t*3.42f)+.26f*cross);
   speed+=dt*(15*(target-sway)-6*speed);sway+=dt*speed;
-  float fog=std::clamp(2000.f/std::max(200.f,m.vis),.03f,1.f);
+  float fog=sm(12000,350,m.vis);
   float snow=sat(m.snow*.45f),storm=sat(m.rain*.18f),thick=sat(m.cloud*1.22f-.21f);
-  C mist=mix(C{53,73,116},C{160,189,213},s.light)+C{28,16,8}*snow;
+  float drizzle=sm(0,.8f,m.rain);
+  float bank=sm(1750,370,m.vis)*(1-storm);
+  C mist=mix(C{31,43,71},C{195,208,220},s.light)+C{26,23,17}*snow;
+  mist=mist*(1-.38f*storm-.1f*drizzle)+C{24,21,15}*bank;
   C curtain=mix(C{110,145,219},C{240,243,255},s.light)+C{49,0,-66}*(s.gold*(1-thick))+C{11,6,1}*s.lamp;
+  fabric=curtain*(1-.18f*storm-.09f*thick);
   int wiggle[GH],drift[GH];
   for(int y=0;y<GH;y++){
    wiggle[y]=int(roundf(std::min(3.8f,m.wind*.34f)*force*(sinf(t*1.68f+.036f*y)+gust*cross)));
@@ -58,30 +75,52 @@ struct Glazing{
   for(int y=0;y<GH;y++)for(int x=0;x<GW;x++){
    int i=y*GW+x,j=y*W+x;
    if(!mask[i]){
-    if(veil[i]>.01f)write(&out[4*j],read(&window[4*i])*s.hemi+C{65,51,32}*s.lamp);
+    if(nativeCloth||veil[i]>.01f){
+     C clean=read(&window[4*i]);
+     C original=read(&out[4*j]);
+     float edge=sm(360,335,x)*sm(GH-1,GH-16,y);
+     C local=clean*(x<317&&y<554?s.hemi:s.room)+C{36,29,19}*s.lamp;
+     write(&out[4*j],mix(original,local,edge));
+    }
     continue;
    }
-   int k=std::clamp(x+(leafEdge[i]?wiggle[y]:sky[i]?drift[y]:0),0,GW-1)+GW*y;
-   if(!mask[k]||sky[k]!=sky[i])k=i;
+   int branch=wiggle[y]+int(force*1.6f*sinf(.048f*x+.033f*y+t*1.22f));
+   int k=std::clamp(x+(leafEdge[i]?branch:sky[i]?drift[y]:0),0,GW-1)+GW*y;
+   if(!mask[k]||sky[k]!=sky[i]||leafEdge[k]!=leafEdge[i])k=i;
    C c=read(&window[k*4]);
-   float z=sky[i]?1.f:leafEdge[i]?.21f:.68f;
+   bool campus=x>161&&x<300&&y>396&&y<463&&c.b>c.g-10;
+   float nearLeaf=leafEdge[i]&&!campus?1-sm(323,371,y)*sm(449,403,y):0;
+   float z=sky[i]?1.f:mix(.61f+.34f*sm(418,369,y),.13f,nearLeaf);
    if(sky[i]){
     float cloud=sm(180,244,c.r);
     C skyColor=mix(s.upper,s.lower,sat(y/337.f));
     c=mix(skyColor,mix(s.cloudBase,s.cloudTop,cloud),cloud)+C{12,12,9}*cloud;
     float shade=.47f*noise(x*.016f+t*.073f,y*.037f)+.53f*noise(x*.038f+t*.11f,y*.055f);
-    c=mix(c,mist*(.68f+.42f*shade),sat((thick+shade-.41f)*1.12f)*m.cloud);
-    if(s.stars>.2f&&hash(x,y)>.9991f)c=c+C{161,155,140}*(s.stars*(1-m.cloud));
+    float rolling=.66f*noise(x*.01f+t*.036f,y*.022f)+.34f*shade;
+    float cover=sm(.66f,1.03f,rolling+.91f*m.cloud)*sm(.08f,.45f,m.cloud);
+    C underside=mist*(.52f+.66f*rolling+.23f*sat(y/350.f));
+    c=mix(c,underside,std::max(cover,sm(.67f,.96f,m.cloud)));
+
    }else{
-    if(leafEdge[i])c=mix(c,C{171,145,94},.34f*(1-s.season));
+    if(leafEdge[i]){
+     C winter=c*C{.87f,.71f,.89f}+C{42,21,14};
+     C summer=c*C{.78f,.93f,.88f}+C{1,6,14};
+     c=mix(winter,summer,s.season)+C{26,22,1}*(4*s.season*(1-s.season));
+     c=c*(1-.18f*wet-.16f*thick);
+    }
     c=c*s.hemi+C{39,13,2}*(s.gold*(1-thick));
     if(y>401&&y<466&&x>=170&&c.b>c.r&&c.b<110&&hash(x/11,y/13)>.72f)
      c=mix(c,C{255,187,87},s.night*.87f);
     if(snowDepth>0&&leafEdge[i]&&y>2&&!leafEdge[i-2*GW])c=mix(c,mist,snowDepth);
    }
-   float haze=sat((fog-.07f)*z*(1-.68f*storm)+.10f*storm+.002f*std::max(0.f,m.rh-75)+.16f*snow);
+   float haze=sat((.13f*thick+.23f*drizzle+.34f*storm+.21f*snow+fog*.39f)*z);
+   if(sky[i])haze*=.35f;
+   haze=mix(haze,mix(.93f+.07f*sm(403,364,y),.22f,nearLeaf),bank);
    c=mix(c,mist,haze);
    if(y>380)c=c+C{9,16,20}*(wet*hash(x/7,y/2));
+   if(!sky[i]&&!nearLeaf&&y>320)c=mix(c,mist,.48f*thick*sm(440,357,y));
+   if(campus)c=mix(c,mist,bank*.77f);
+   if(s.stars>.01f&&sky[i]&&hash(x,y)>.9991f)c=c+C{122,128,135}*(s.stars*(1-m.cloud));
    write(&out[4*j],c);
   }
   auto put=[&](int x,int y,C color,float a){
@@ -106,31 +145,32 @@ struct Glazing{
    }
   }
   if(!water){drops.clear();credit=0;}
+  if(open)for(int y=237;y<GH;y++)for(int x=273;x<300;x++)dew[y*GW+x]=0;
   if(water)credit+=dt*(8*density+38*std::min(1.f,m.rain/10));
   while(credit>=1){
    credit--;int x=22+int(273*rnd()),y=36+int(491*rnd());
-   if(drops.size()<225&&glassAt(x,y))drops.push_back({float(x),float(y),.8f+2.45f*rnd()});
+   if(drops.size()<225&&paneWet(x,y,open))drops.push_back({float(x),float(y),.8f+2.45f*rnd()});
   }
   for(size_t i=0;i<drops.size();++i){
    auto& a=drops[i];
    for(size_t j=i+1;j<drops.size();++j){
     auto& b=drops[j];float dx=b.x-a.x,dy=b.y-a.y;
     if(b.r>0&&a.r>0&&dx*dx+dy*dy<(a.r+b.r)*(a.r+b.r)){
-     a.r=std::min(6.f,sqrtf(a.r*a.r+b.r*b.r));b.r=0;
+     ++merges;a.r=std::min(6.f,sqrtf(a.r*a.r+b.r*b.r));b.r=0;
     }
    }
    if(a.r<=0)continue;
    a.v+=dt*(std::max(0.f,a.r-2.7f)*145-a.v*3.5f);
-   a.r-=dt*(.09f+.002f*a.v);
+   a.r+=dt*(.13f*storm-.09f-.002f*a.v);
    a.y+=a.v*dt;
-   if(!glassAt(int(a.x),int(a.y))){a.r=0;continue;}
+   if(!paneWet(int(a.x),int(a.y),open)){a.r=0;continue;}
    if(a.v>2)for(int y=int(a.y);y>=int(a.y-a.v*dt)&&y>=0;--y)
-    if(glassAt(int(a.x),y))dew[y*GW+int(a.x)]=1;
+    if(paneWet(int(a.x),y,open))dew[y*GW+int(a.x)]=1;
    int r=int(a.r+1);
    for(int u=-r;u<=r;u++)for(int v=-r;v<=r;v++){
     float rr=(u*u+v*v)/(a.r*a.r+.02f);if(rr>1)continue;
     int x=a.x+u,y=a.y+v;
-    if(!glassAt(x-u*2,y-v*2))continue;
+    if(!paneWet(x-u*2,y-v*2,open)||!paneWet(x,y,open))continue;
     C c=read(&out[4*((y-v*2)*W+x-u*2)]);
     put(x,y,c*(.84f+.17f*rr)+C{99,112,128}*(u<=0&&v<0&&rr>.24f?.94f:.08f),.79f);
    }
@@ -139,10 +179,12 @@ struct Glazing{
   for(int y=0;y<GH;y++){
    float depth=y/555.f;
    float wave=depth*(sway+.21f*std::min(2.f,breeze)*sinf(phase-y*.011f));
-   float dx=wave*24.f,dy=wave*18.f;
+   float dx=std::clamp(wave*24.f,-28.f,28.f),dy=std::clamp(wave*18.f,-15.f,22.f);
+   offsetX[y]=dx;offsetY[y]=dy;
    for(int x=0;x<GW;x++){
     int i=y*GW+x;
     if(dew[i]>0){if(water)put(x,y,mist,.42f*dew[i]);dew[i]=std::max(0.f,dew[i]-dt*.16f);}
+    if(nativeCloth)continue;
     float px=x-dx*std::min(1.f,x*.014f),py=y+dy*(.34f+.0023f*x);
     if(px<0||px>=GW-1||py<0||py>=GH-1)continue;
     int k=int(py)*GW+int(px);float fx=px-int(px),fy=py-int(py);

@@ -13,6 +13,8 @@ struct Block { const uint8_t* data; size_t count; };
 struct Film {
  int width,height,frames,hz,stride,tile,index=-1;
  std::vector<Block> chunks;
+ Bytes cloth;
+ Block details[3]{};
  Bytes atlas,base,pixels,plate,nightKey,goldKey;
  static void unpack(Block b,Bytes& out){
   if(ZSTD_decompress(out.data(),out.size(),b.data,b.count)!=out.size())throw std::runtime_error("Frame checksum or size");
@@ -23,10 +25,15 @@ struct Film {
   auto block=[&](){uint32_t n=next();if(!n||n>size)throw std::runtime_error("Short block");
    Block b{data,n};size-=n;data+=n;return b;};
   auto version=next();
-  if(version==0x3534504a){
+  if(version==0x3534504a||version==0x3035504a){
    width=1672;height=941;tile=1536;hz=30;frames=1;index=0;stride=1;
    for(auto q:{&atlas,&plate,&base,&nightKey,&goldKey}){
     q->resize(4*(q==&atlas?tile*tile:q==&base?384*576:width*height));unpack(block(),*q);
+   }
+   if(version==0x3035504a){
+    cloth.resize(882*1322);
+    unpack(block(),cloth);
+    for(auto& detail:details)detail=block();
    }
    if(size)throw std::runtime_error("Trailing asset data");
    return;
@@ -110,9 +117,9 @@ inline std::vector<Glyph> layout(int n,const Options& o){
 struct Chalk {
  struct Dot {int p;float a;};
  std::vector<Dot> ink;
- void build(const Film& film,int n,const Options& o){
+ void build(const Film& film,int n,const Options& o,int width=1672,int height=941){
   ink.clear();if(!o.visible)return;
-  double sx=film.width/1672.,sy=film.height/941.;
+  double sx=width/1672.,sy=height/941.;
   for(auto g:layout(n,o)){
    double left=g.x*sx,top=g.y*sy,w=g.w*sx,h=g.w*sy;
    for(int y=int(top);y<=top+h;y++)for(int x=int(left);x<=left+w;x++){
@@ -121,7 +128,7 @@ struct Chalk {
      int xx=int((x-left+(i+.5)/5)*384/w),yy=int((y-top+(j+.5)/5)*384/h);
      if(xx>=0&&xx<384&&yy>=0&&yy<384)sum+=film.atlas[((xx+384*(g.k%4))+film.tile*(yy+384*(g.k/4)))*4+3];
     }
-    if(sum&&x>=0&&y>=0&&x<film.width&&y<film.height)ink.push_back({(y*film.width+x)*4,sum/(25.f*255)});
+    if(sum&&x>=0&&y>=0&&x<width&&y<height)ink.push_back({(y*width+x)*4,sum/(25.f*255)});
    }
   }
  }

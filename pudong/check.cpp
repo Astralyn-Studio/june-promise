@@ -1,4 +1,4 @@
-#include "../src/pudong.hpp"
+#include "../src/finish.hpp"
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -26,6 +26,14 @@ int main(){
  assert(locations[0].id()!=locations[1].id());
  assert(locations[0].path().find("31.23995&longitude=121.50094")!=std::string::npos);
  assert(days(20270102,86400LL*dateSerial(20270102)-28801)==1&&days(20270102,86400LL*dateSerial(20270102)-28800)==0);
+ assert(days(20270201,86400LL*dateSerial(20270131)-28800)==1);
+ assert(days(20270201,86400LL*dateSerial(20270202)-28800)==0);
+ assert(days(0,0)==-1&&dateSerial(20270229)==-1&&dateSerial(20280229)>0);
+ assert(!a.fresh(0)&&!a.fresh(4102444800LL));
+ std::ifstream live("p5/evidence/p5/current.json");
+ Sample observed;
+ assert(parse(std::string(std::istreambuf_iterator<char>(live),{}),1798458487,observed));
+ assert(observed.code==0&&observed.vis==19200&&observed.rain==0);
  Blend field;field.update(trial(1),.03);field.update(trial(4),1);assert(field.v.rain>0&&field.v.rain<1);
  for(int i=0;i<150;i++)field.update(trial(4),1);
  assert(field.wet>.9);field.update(trial(1),1);assert(field.wet>.8);
@@ -52,5 +60,25 @@ int main(){
   assert(out.size()==1672*941*4);
  }
  assert(!light::glassAt(125,378)&&!light::glassAt(310,302)&&!light::glassAt(201,545));
+ light::Atmosphere stage(f);
+ assert(!stage.pane.paneWet(288,302,true)&&stage.pane.paneWet(288,302,false));
+ double utc=86400.*dateSerial(20270621)+8*3600;
+ assert(light::Sky(utc,260,0).direct>.5f&&light::Sky(utc,80,0).direct==0);
+ for(int n=0;n<60;n++)stage.frame(f,out,utc,260,0,trial(4),.1f);
+ assert(stage.pane.merges>0&&stage.field.wet>.9f);
+ for(auto drop:stage.pane.drops)assert(stage.pane.paneWet(int(drop.x),int(drop.y),true));
+ light::Finish finish;
+ auto sky=stage.frame(f,out,utc,260,0,trial(4),.033f);
+ for(int level:{0,1,2,0}){
+  finish.configure(f,level);
+  finish.compose(f,stage,sky,out,1,Options{},1,1,.95f);
+  assert(finish.canvas.size()==size_t(finish.width*finish.height*4));
+  Bytes first=finish.canvas;
+  finish.compose(f,stage,sky,out,1,Options{},1,1,.95f);
+  assert(first==finish.canvas);
+  finish.compose(f,stage,sky,out,0,Options{},2,1,.95f);
+  assert(first!=finish.canvas);
+ }
+ std::cout<<"P5 quality switching, wet pane, 260-degree incidence, monthly boundaries and cached redraw passed\n";
  std::cout<<checks<<" solar samples, 9 scenes, precipitation, stale data, smoothing, wetness, location and date checks passed.\n";
 }

@@ -1,6 +1,6 @@
 // Compile static inputs, not rendered frames. Keep original source plates untouched.
 const fs=require('fs'),sharp=require('sharp')
-const array=[Buffer.from('JP45')]
+const array=[Buffer.from('JP50')]
 function write(bytes){let n=Buffer.alloc(4);n.writeUInt32LE(bytes.length);array.push(n,bytes)}
 write(fs.readFileSync('pudong/chalk.zst'))
 async function pack(){
@@ -16,6 +16,8 @@ for(let name of ['neutral','window','night','dusk']){
  for(let i=0;i<data.length;i+=4){let r=data[i];data[i]=data[i+2];data[i+2]=r;data[i+3]=0}
  write(require('zlib').zstdCompressSync(data))
 }
-fs.writeFileSync('build/pudong.bin',Buffer.concat(array))
+await require('../p5/master.cjs')(write)
+fs.writeFileSync('build/pudong.partial',Buffer.concat(array))
+fs.renameSync('build/pudong.partial','build/pudong.bin')
 }
 pack().catch(e=>{console.error(e);process.exitCode=1})

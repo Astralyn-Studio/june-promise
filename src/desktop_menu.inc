@@ -9,7 +9,11 @@ void preview(bool settings=false){
 }
 void wallpaper(){
  auto& desk=app.desk;
- if(app.stats.active||desk.wanted)return;
+ if(desk.wanted)return;
+ if(app.stats.active){
+  MessageBoxW(app.win,L"请等待本次性能采样结束后再切换壁纸。",title,MB_ICONINFORMATION);
+  return;
+ }
  if(bell::ui.touched){bell::ui.persist();if(bell::ui.touched)return;}
  bell::ui.page=0;
  if(app.full)app.fullscreen();
@@ -58,6 +62,10 @@ void desktopMenu(){
   AppendMenuW(monitors,MF_STRING|(d.device==s.name?MF_CHECKED:0),101+i,label.c_str());
  }
  AppendMenuW(menu,MF_POPUP,(UINT_PTR)monitors,L"壁纸显示器");
+ HMENU quality=CreatePopupMenu();
+ const wchar_t* labels[]={L"自动",L"1080p",L"2K · 1440p",L"4K · 2160p"};
+ for(int i=0;i<4;i++)AppendMenuW(quality,MF_STRING|(d.quality==i?MF_CHECKED:0),50+i,labels[i]);
+ AppendMenuW(menu,MF_POPUP,(UINT_PTR)quality,L"合成分辨率");
  item(4,L"等比填充壁纸（关闭则适应）",d.fill);
  item(5,L"登录时启动壁纸",d.startup());
  item(6,L"全屏应用覆盖时暂停",d.throttle);
@@ -86,6 +94,7 @@ void desktopMenu(){
   case 10:d.log("manual");return;
   case 11:app.quit=true;return;
   default:
+   if(id>=50&&id<=53){d.quality=id-50;break;}
    if(id<100||size_t(id-100)>d.screens.size())return;
    d.device=id==100?L"":d.screens[id-101].name;
    d.detach();d.attempts=0;
