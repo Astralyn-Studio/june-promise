@@ -42,8 +42,11 @@ jobs:
           source .github/release/preview.env
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview([.][0-9]+)?$ ]]
           [[ "$TARGET" =~ ^[0-9a-f]{40}$ ]]
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git merge-base --is-ancestor "$TARGET" HEAD
-          git worktree add --detach release-source "$TARGET"
+          release_date="$(git show -s --format=%cI "$TARGET")"
+          mkdir release-source
+          git archive "$TARGET" | tar -x -C release-source
           (
             cd release-source
             npm install --no-save --no-package-lock sharp@0.35.5
@@ -55,8 +58,10 @@ jobs:
             grep -q 'PE32+' build/imports.txt
             cd portable
             cp ../p5/WINDOWS.md WINDOWS.md
+            export LC_ALL=C TZ=UTC
             sha256sum -- * > ../SHA256SUMS
             mv ../SHA256SUMS SHA256SUMS
+            touch -d "$release_date" -- *
             sha256sum -c SHA256SUMS
             mkdir -p ../../release
             find . -maxdepth 1 -type f -printf '%f\n' |
