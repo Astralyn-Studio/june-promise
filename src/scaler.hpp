@@ -22,14 +22,18 @@ struct Scaler {
  }
 
  june::Bytes previous;
- template<class Blit> void sample(const june::Bytes& src,int sw,int sh,int w,int h,bool force,Blit blit,JunePair* pair=nullptr){
+ template<class Blit> void sample(const june::Bytes& src,int sw,int sh,int w,int h,bool force,Blit blit,JunePair* pair=nullptr,bool retained=false,bool windowOnly=false){
   if((int)horizontal.size()!=w||(int)vertical.size()!=h){
    map(horizontal,sw,w);map(vertical,sh,h);force=true;
   }
   if(previous.size()!=src.size())force=true;
   // Each tile compares its exact bilinear sampling footprint, including edge taps.
   auto changed=[&](int x,int y,int end,int bot){
+   // Include bilinear edge taps in both the change test and the retained copy.
+   if(windowOnly&&(x>=384*w/sw||y>=576*h/sh))return false;
    if(force)return true;
+   if(retained&&(horizontal[x].lo>=384||vertical[y].lo>=576)&&
+      (horizontal[end-1].hi<1050||horizontal[x].lo>=1117||vertical[bot-1].hi<146||vertical[y].lo>=213))return false;
    int lo=horizontal[x].lo,hi=horizontal[end-1].hi;
    for(int k=vertical[y].lo;k<=vertical[bot-1].hi;k++){
     size_t offset=4ull*(sw*k+lo);
@@ -91,6 +95,13 @@ struct Scaler {
   }
   };
   if(pair)pair->pass(th*2,bands);else bands(0,th*2);
-  previous=src;
+  if(force||(!retained&&!windowOnly))previous=src;
+  else{
+   for(int y=0;y<576;y++)memcpy(&previous[4*y*sw],&src[4*y*sw],4*384);
+   if(!windowOnly)for(int y=146;y<213;y++){
+    int i=4*(y*sw+1050);
+    memcpy(&previous[i],&src[i],4*67);
+   }
+  }
  }
 };

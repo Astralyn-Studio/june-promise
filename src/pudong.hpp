@@ -7,10 +7,23 @@ struct Atmosphere:Stage{
  std::vector<float> safeZone;
  int horizon=0,oldHorizon=-1;
  int slice=0; Bytes nextLight,projected;
- float projectedAt=-1,projectedStrength=0;
- bool projectionDirty=true;
+ double projectedAt=-1;
+ float projectedStrength=0;
+ bool projectionDirty=true,wasVisible=false;
+ uint64_t revision=0,ambientId=0,geometryId=0;
+ bool gpu=false;
+ float forces[512][4]{},foliage=0;
+ C sunRGB{};
+ void backend(bool on){
+  if(gpu==on)return;
+  gpu=on;projectionDirty=true;reuse=nullptr;++revision;
+ }
+ const uint8_t* reuse=nullptr;
+ // The only writes after the light pass are the clock and the pane.
+ void invalidate(){reuse=nullptr;}
  meteo::Blend field;
- float elapsed=0,paintTime=-10,air=0;
+ // Accumulate in double so a 30 Hz step still advances the canopy after weeks.
+ double elapsed=0,paintTime=-10,air=0;
  bool open=true,water=true,flash=false;
  float force=1,level=-1;
  bool needLamp=false;
@@ -98,6 +111,7 @@ struct Atmosphere:Stage{
   bool jump=std::abs(utc-last)>4||bearing!=oldBearing||horizon!=oldHorizon;
   oldHorizon=horizon;
   // A time jump or crossing behind a skyline invalidates all old rays at once.
+  bool changed=false;
   if(shadow<=0){rays.clear();pending.direct=0;projectionDirty=true;}
   // Sun direction follows wall clock time, not the presentation frame rate.
   // Skip unchanged irradiance in fixed-time previews, including falling rain.
@@ -107,7 +121,7 @@ struct Atmosphere:Stage{
      (shadow>0&&pending.direct<=0)){
    if(jump||!slice){
     if(jump||utc!=last||(shadow>0&&pending.direct<=0)){
-     project(s);
+     project(s);++geometryId;
      projectionDirty=true;
     }
     pending=s;pendingBank=bank;pendingCloud=w.cloud;last=utc;oldBearing=bearing;oldLamps=lamps;paintTime=elapsed;
@@ -164,7 +178,7 @@ struct Atmosphere:Stage{
      write(dest,c);
     }
    });
-   if(++slice==parts){still.swap(nextLight);slice=0;projectionDirty=true;}
+   if(++slice==parts){still.swap(nextLight);++ambientId;changed=true;slice=0;projectionDirty=true;}
   }
   meter::mark(2);
   air+=dt*(.4f+.19f*w.wind*force);
@@ -172,7 +186,8 @@ struct Atmosphere:Stage{
   // Never reuse a sunlit frame across a visibility boundary or a time jump.
   bool visible=shadow>0&&!rays.empty();
   if(visible&&(projectionDirty||elapsed-projectedAt>=.095f||fabsf(shadow-projectedStrength)>.025f)){
-   projected=still;
+   if(!gpu&&projectionDirty)projected=still;
+   changed=true;
    projectedAt=elapsed;projectedStrength=shadow;projectionDirty=false;
    float slide[512],lift[512],veil[512],wave[512];
    for(int i=0;i<512;i++){
@@ -181,19 +196,21 @@ struct Atmosphere:Stage{
     veil[i]=1-sm(290,427,i+pane.sway*8)*(.30f+.05f*pane.sway+.09f*sinf(i*.19f+pane.sway));
     wave[i]=1-w.cloud*(.38f+.34f*sinf(i*.024f+elapsed*.22f));
    }
-   pair.pass(int(rays.size()),[&](int b,int e){
+   if(gpu){
+    sunRGB=s.beam*shadow;foliage=.42f+.44f*s.season;
+    for(int i=0;i<512;i++){
+     forces[i][0]=slide[i];forces[i][1]=lift[i];forces[i][2]=veil[i];forces[i][3]=wave[i];
+    }
+   }else pair.pass(int(rays.size()),[&](int b,int e){
     for(int j=b;j<e;j++){
-     auto q=rays[j];int pixel=q.p/4;
+     const auto& q=rays[j];
      // Window model bounds put both sample axes in [0, 511].
      float d=dapple(q.u+slide[int(q.v)],q.v+lift[int(q.u)]);
      float transmission=veil[int(q.u)];
      float cloudShade=wave[int((q.u*.014f+q.v*.004f)/.024f)];
      float foliage=.42f+.44f*s.season;
      float k=q.weight*(1-foliage*(1-d))*transmission*cloudShade*shadow;
-     auto ptr=&projected[q.p];C c=read(ptr);
-     if(paint[pixel].mat==Board)k*=1-.72f*box(pixel%W,617,1145,66);
-     if(paint[pixel].mat==Floor)k*=1.36f;
-     if(paint[pixel].mat==Table)k*=1.28f;
+     auto ptr=&projected[q.p];C c=read(&still[q.p]);
      C incident=(C{96,102,56}+c*.045f)*s.beam*k;
      // Channel headroom keeps highlights on the wood and paper.
      C room=C{255,255,255}-c;
@@ -202,7 +219,17 @@ struct Atmosphere:Stage{
    });
   }
   meter::mark(3);
-  out=visible?projected:still;
+  auto& source=visible&&!gpu?projected:still;
+  if(changed||visible!=wasVisible)++revision;
+  if(!reuse||reuse!=out.data()||out.size()!=source.size()||changed||visible!=wasVisible){
+   out=source;reuse=out.data();wasVisible=visible;
+  }else{
+   for(int y=0;y<GH;y++)memcpy(&out[4*y*W],&source[4*y*W],4*GW);
+   for(int y=146;y<213;y++){
+    int i=4*(y*W+1050);
+    memcpy(&out[i],&source[i],4*67);
+   }
+  }
   meter::mark(4);
   pane.draw(out,s,w,dt,elapsed,field.wet,field.cover,force,open,water,bearing,pair);
   meter::mark(5);

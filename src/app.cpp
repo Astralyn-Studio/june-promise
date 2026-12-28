@@ -38,7 +38,9 @@ void teardownUI();
 struct Preferences {
  int theme=0,motion=1,rate=30,glass=1,fade=1,contrast=0,examTime=-1,startFull=0;
 };
-bool uncapped=false;
+bool uncapped=false,snapshot=false,failGL=false,testInk=false;
+int switchCount=0;
+FILE* switchLog=nullptr;
 struct Stats{
  double warm=0,first=0,startup=0;
  std::vector<meter::Sample> rows;
@@ -260,12 +262,28 @@ struct App{
   scene->pane.particles=desk.effects;
   float dt=paused?0.f:float(std::clamp(t-lastDraw,0.,.10));
   scene->horizon=horizon;
+  auto& target=desk.child?desk.canvas:display;
+  if(switchCount>0){
+   desk.backend=switchCount%2?1:2;
+   desk.quality=1+switchCount%3;
+   dirty=true;
+  }
+  target.select(desk.backend);
+  bool panel=panelActive()&&!desk.child;
+  scene->backend(target.current()&&!panel);
+  if(snapshot){
+   FILE* raw=_wfopen(L"snapshot.bgra",L"wb");
+   if(!raw){exitCode=6;quit=true;return;}
+   fclose(raw);
+   for(int n=0;n<60;n++)scene->frame(*film,picture,utc,bearing,lamps,current(),.1f);
+   dt=1.f/30;
+  }
   auto sky=scene->frame(*film,picture,utc,bearing,lamps,current(),dt,trial?1.65f:22.f);
   float opacity=std::min(1.f,.79f+.21f*sky.light+.11f*sky.lamp);
   float a=std::clamp(float((t-transition)/.8),0.f,1.f);
   a=a*a*(3-2*a);
-  bool panel=panelActive()&&!desk.child;
   if(panel){
+   scene->invalidate();
    light::Finish::beads(*scene,sky,picture,picture,light::W,light::H);
    light::Finish::cloth(*film,scene->pane,picture,light::W,light::H,scene->pair);
    if(a<1)old.draw(picture,(1-a)*opacity);
@@ -276,14 +294,56 @@ struct App{
    auto rect=desk.area;
    int dw=desk.child?rect.right-rect.left:w,dh=desk.child?rect.bottom-rect.top:h;
    int quality=desk.quiet||desk.onBattery?1:desk.quality;
+   double configStart=now();
    finish.configure(*film,light::Finish::level(dw,dh,quality));
+   double configTime=now()-configStart;
    bool redraw=dirty||desk.dirty||finish.refresh;
-   finish.compose(*film,*scene,sky,picture,shown,boardOptions(),revision,a,opacity);
-   auto& target=desk.child?desk.canvas:display;
-   auto data=(const uint32_t*)finish.canvas.data();
-   if(!redraw&&!target.rc&&finish.width==dw&&finish.height==dh)
-    target.refresh(data,dw,dh,finish.updates);
-   else target.composite(data,finish.width,finish.height,dw,dh,desk.child&&desk.fill);
+   auto options=boardOptions();if(testInk)options.visible=1;
+   auto compose=[&](bool gpu){
+    finish.compose(*film,*scene,sky,picture,testInk?50:shown,options,revision,a,opacity,gpu);
+   };
+   compose(scene->gpu);
+   Bytes readback;
+   if(scene->gpu){
+    auto v=fit(dw,dh);
+    if(desk.child&&desk.fill){
+     int wide=std::max(dw,(dh*16+8)/9),high=std::max(dh,(dw*9+15)/16);
+     v={(dw-wide)/2,(dh-high)/2,wide,high};
+    }
+    bool ok=!failGL&&target.layers.draw(*film,*scene,finish,picture,utc,v,a,opacity);
+    if(ok&&snapshot){
+     readback.resize(size_t(dw)*dh*4);glReadBuffer(GL_BACK);
+     glReadPixels(0,0,dw,dh,GL_BGRA,GL_UNSIGNED_BYTE,readback.data());
+     ok=glGetError()==GL_NO_ERROR;
+    }
+    if(!ok||!SwapBuffers(target.dc)){
+     target.dropGL();scene->backend(false);
+     sky=scene->frame(*film,picture,utc,bearing,lamps,current(),0);
+     finish.refresh=true;redraw=true;compose(false);
+    }
+   }
+   if(!target.rc){
+    auto data=(const uint32_t*)finish.canvas.data();
+    if(!redraw&&finish.width==dw&&finish.height==dh)target.refresh(data,dw,dh,finish.updates);
+    else target.composite(data,finish.width,finish.height,dw,dh,desk.child&&desk.fill);
+   }
+   if(switchCount>0){
+    DWORD handles=0;GetProcessHandleCount(GetCurrentProcess(),&handles);
+    PROCESS_MEMORY_COUNTERS m{};GetProcessMemoryInfo(GetCurrentProcess(),&m,sizeof(m));
+    if(switchLog)fprintf(switchLog,"%d,%d,%d,%d,%.3f,%.3f,%lu,%llu\n",switchCount,desk.backend,int(target.rc!=nullptr),finish.width,configTime*1000,(now()-begin)*1000,handles,(unsigned long long)m.WorkingSetSize);
+    if(!--switchCount)quit=true;
+   }
+   if(snapshot){
+    if(auto raw=_wfopen(L"snapshot.bgra",L"wb")){
+     if(target.rc)for(int y=dh-1;y>=0;y--)fwrite(readback.data()+size_t(y)*dw*4,4,dw,raw);
+     else fwrite(finish.canvas.data(),1,finish.canvas.size(),raw);
+     fclose(raw);
+    }
+    if(auto info=_wfopen(L"snapshot.txt",L"wb")){
+     fprintf(info,"%s | adapter=%s | %dx%d | %d\n",target.driver.c_str(),target.adapter.c_str(),dw,dh,finish.width);fclose(info);
+    }
+    quit=true;
+   }
    desk.dirty=false;
   }
   meter::mark(11);dirty=false;lastDraw=t;
@@ -299,6 +359,7 @@ struct App{
  int exitCode=0; double lastDraw=-1;
  void run(){
   epoch=now();if(paused)stopTime=epoch;
+  bool hidden=false;
   while(!quit){
    MSG msg;
    while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){
@@ -314,7 +375,13 @@ struct App{
    updateDesktop(t);
    bool visible=!desk.suspended()&&(desk.wanted?(desk.child&&!desk.covered):(!IsIconic(win)&&w&&h));
    if(visible&&desk.child&&desk.dirty)dirty=true;
-   double next=pref.rate==30&&!paused?epoch+double(tick+1)/film->hz:lastDraw+1./pref.rate;
+   if(visible&&hidden){
+    dirty=true;lastDraw=t;scene->last=-1e14;scene->invalidate();finish.refresh=true;
+    if(!paused){epoch=t;tick=-1;}
+   }
+   hidden=!visible;
+   int rate=desk.cap==1?30:desk.cap==2?20:desk.cap==3?15:pref.rate;
+   double next=rate==30&&!paused?epoch+double(tick+1)/film->hz:lastDraw+1./rate;
    bool motion=panelActive();
    if(motion&&paused)next=lastDraw+1./pref.rate;
    if(desk.quiet||desk.onBattery)next=std::max(next,lastDraw+1./15);
@@ -358,9 +425,14 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM a,LPARAM b){
  case WM_SETTINGCHANGE:if(a!=SPI_SETWORKAREA)break;[[fallthrough]];
  case WM_DISPLAYCHANGE:d.detach();d.next=0;if(app.full)app.bounds();app.dirty=true;return 0;
  case WM_POWERBROADCAST:
+  if(a==PBT_POWERSETTINGCHANGE&&b){
+   auto p=reinterpret_cast<POWERBROADCAST_SETTING*>(b);
+   if(IsEqualGUID(p->PowerSetting,Desktop::monitorPower)&&p->DataLength==sizeof(DWORD)){DWORD state;memcpy(&state,p->Data,sizeof(state));d.screenOff=state==0;}
+   app.dirty=true;return TRUE;
+  }
   if(a==PBT_APMSUSPEND){d.sleeping=true;return TRUE;}
   if(a!=PBT_APMRESUMEAUTOMATIC&&a!=PBT_APMRESUMESUSPEND)return TRUE;
-  d.sleeping=false;d.next=0;
+  d.sleeping=false;d.screenOff=false;d.next=0;
   [[fallthrough]];
  case WM_TIMECHANGE:app.synchronize(true);app.lastCalendar=-2;app.dirty=true;return TRUE;
  case WM_ERASEBKGND:return 1;
@@ -384,7 +456,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
  if(aware)aware(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
  INITCOMMONCONTROLSEX cc{sizeof(cc),ICC_STANDARD_CLASSES};InitCommonControlsEx(&cc);
  int argc=0;auto argv=CommandLineToArgvW(GetCommandLineW(),&argc);
- bool fullscreen=false,software=false,asWallpaper=false;int width=0,height=0,seconds=0;
+ int backend=-1;bool eco=false;bool fullscreen=false,asWallpaper=false;int width=0,height=0,seconds=0;
  for(int i=1;i<argc;i++){
   wstring s=argv[i];if(s==L"--fullscreen")fullscreen=true;
   if(s.rfind(L"--preview=",0)==0){
@@ -396,7 +468,14 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
   if(s.rfind(L"--weather=",0)==0)app.trial=std::clamp(_wtoi(s.c_str()+10),0,9);
   if(s==L"--trace")meter::enabled=true;
   if(s==L"--uncapped")uncapped=true;
-  if(s==L"--gdi")software=true;
+  if(s==L"--gdi")backend=2;
+  if(s==L"--gl")backend=1;
+  if(s==L"--eco")eco=true;
+  if(s==L"--test-init"){backend=1;app.display.simulateInitFailure=true;}
+  if(s==L"--test-fallback"){backend=1;failGL=true;}
+  if(s==L"--snapshot")snapshot=true;
+  if(s==L"--test-ink")testInk=true;
+  if(s.rfind(L"--switches=",0)==0)switchCount=std::clamp(_wtoi(s.c_str()+11),0,100);
   if(s.rfind(L"--bench=",0)==0)seconds=std::clamp(_wtoi(s.c_str()+8),3,3600);
   if(s.rfind(L"--size=",0)==0)swscanf(s.c_str()+7,L"%dx%d",&width,&height);
  }
@@ -422,20 +501,25 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
   if(!app.win)throw std::runtime_error("Window");
   RECT c{};GetClientRect(app.win,&c);
   SetWindowPos(app.win,nullptr,0,0,ww+width-c.right,wh+height-c.bottom,SWP_NOMOVE|SWP_NOZORDER);
-  app.display.setup(app.win,app.film->width,app.film->height,software);
+  app.desk.init(app.win,app.directory);
+  if(backend>=0)app.desk.backend=backend;
+  if(eco)app.desk.quiet=true;
+  if(switchCount)switchLog=_wfopen(L"switches.csv",L"wb");
+  app.display.setup(app.win,app.film->width,app.film->height,app.desk.backend);
   if(seconds){app.autoTest=true;app.stats.begin(seconds);if(meter::enabled)app.stats.warm=1.5;}
   app.scene=std::make_unique<light::Atmosphere>(*app.film);app.previewStart=now();
-  app.desk.init(app.win,app.directory);
   app.calendar();
   if(asWallpaper&&!seconds)wallpaper();
   else{
-   app.render(now());ShowWindow(app.win,SW_SHOW);
+   if(!snapshot)app.render(now());
+   ShowWindow(app.win,SW_SHOW);
    if(fullscreen||app.pref.startFull)app.fullscreen();
   }
   timeBeginPeriod(1);app.run();timeEndPeriod(1);
  }catch(const std::exception&){
   MessageBoxW(nullptr,L"启动或帧解码失败，请核验原始发行包。",title,MB_ICONERROR);app.exitCode=3;
  }
+ if(switchLog)fclose(switchLog);
  app.desk.close();teardownUI();app.display.close();if(app.win)DestroyWindow(app.win);
  if(localFont)RemoveFontMemResourceEx(localFont);
  if(instanceLock)CloseHandle(instanceLock);

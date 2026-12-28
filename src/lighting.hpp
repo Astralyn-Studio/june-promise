@@ -73,7 +73,14 @@ struct Stage:RoomModel{
    float screen=(1-.36f*sm(6.4f,8.1f,u))*(1-.41f*box(v,1.00f,1.09f,soft));
    if(paint[q.i].mat==Floor||paint[q.i].mat==Table)
     screen*=.5f+.66f*sm(0,.54f,s.down);
-   rays.push_back({4*q.i,q.accept*open*screen,u*50.f+31,v*81.f+73});
+   float weight=q.accept*open*screen;
+   switch(paint[q.i].mat){
+    case Board:weight*=1-.72f*box(q.i%W,617,1145,66);break;
+    case Table:weight*=1.28f;break;
+    case Floor:weight*=1.36f;break;
+    default:break;
+   }
+   rays.push_back({4*q.i,weight,u*50.f+31,v*81.f+73});
   }
  }
  float dapple(float u,float v)const{

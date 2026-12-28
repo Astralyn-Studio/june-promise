@@ -24,9 +24,12 @@ struct Glazing{
   return glassAt(x,y)&&!(open&&x>=273&&y>=237);
  }
  Bytes mask,sky,leafEdge;
+ std::vector<float> reflection=std::vector<float>(GW*GH);
+ std::vector<float> edgeBlend=std::vector<float>(GW*GH);
  std::vector<float> veil,dew;
  std::vector<Drop> drops;
- float credit=0,sway=0,speed=0,phase=0;
+ float credit=0,sway=0,speed=0;
+ double phase=0;
  bool particles=true;
  unsigned seed=48721;
  float rnd(){seed=1664525u*seed+1013904223u;return (seed>>8)/16777216.f;}
@@ -47,6 +50,8 @@ struct Glazing{
    int i=y*GW+x;
    auto c=read(&window[i*4]);auto a=read(&f.plate[4*(y*W+x)]);
    mask[i]=glassAt(x,y);
+   reflection[i]=box(x+.38f*y,171,192,13)+.35f*box(x+.38f*y,205,210,4);
+   edgeBlend[i]=sm(362,311,x)*sm(GH-1,541,y)*sm(.46f*x-38,.46f*x-8,y);
    int col=std::min(x/21,15);
    float horizon=mix(ridge[col],ridge[col+1],float(x%21)/21);
    leafEdge[i]=mask[i]&&(c.g>c.b+8||(c.g>c.r+21&&c.g>c.b-11));
@@ -98,19 +103,26 @@ struct Glazing{
   // Landscape, moving high clouds and trees, all clipped at the glazing.
   float advection=fmodf(t*4.26f,1024.f);
   pair.pass(GH,[&](int first,int end){
-  for(int y=first;y<end;y++)for(int x=0;x<GW;x++){
+  for(int y=first;y<end;y++){
+   const float depthMotion=sm(310,238,y)+.58f*sm(410,483,y);
+   const float limb=1-sm(323,371,y)*sm(449,403,y);
+   const float farDepth=.61f+.34f*sm(418,369,y);
+   const float horizonFog=.93f+.07f*sm(403,364,y);
+   const float grey=.48f*thick*sm(440,357,y);
+   const C skyColor=mix(s.upper,s.lower,sat(y/337.f));
+   for(int x=0;x<GW;x++){
    int i=y*GW+x,j=y*W+x;
    if(!mask[i]&&!sky[i]){
     if(nativeCloth||veil[i]>.01f){
      C clean=read(&window[4*i]);
      C original=read(&out[4*j]);
-     float edge=sm(362,311,x)*sm(GH-1,541,y)*sm(.46f*x-38,.46f*x-8,y);
+     float edge=edgeBlend[i];if(edge==0)continue;
      C local=clean*mix(s.room,s.hemi,sm(338,290,x)*sm(568,534,y))+C{36,29,19}*s.lamp;
      write(&out[4*j],mix(original,local,edge));
     }
     continue;
    }
-   float depthMotion=sm(310,238,y)+.58f*sm(410,483,y);
+
    float sample=x+(leafEdge[i]?strength*(.65f*waveY[y]+.46f*waveX[x])*depthMotion:sky[i]?drift[y]:0);
    int ix=std::clamp(int(sample),0,GW-2);
    auto tap=[&](int u){
@@ -118,13 +130,13 @@ struct Glazing{
     if((!mask[k]&&!sky[k])||sky[k]!=sky[i]||leafEdge[k]!=leafEdge[i])k=i;
     return read(&window[k*4]);
    };
-   C c=mix(tap(ix),tap(ix+1),sat(sample-ix));
+   C c=sample==x?read(&window[i*4]):mix(tap(ix),tap(ix+1),sat(sample-ix));
    bool campus=x>161&&x<300&&y>396&&y<463&&c.b>c.g-10;
-   float nearLeaf=leafEdge[i]&&!campus?1-sm(323,371,y)*sm(449,403,y):0;
-   float z=sky[i]?1.f:mix(.61f+.34f*sm(418,369,y),.13f,nearLeaf);
+   float nearLeaf=leafEdge[i]&&!campus?limb:0;
+   float z=sky[i]?1.f:mix(farDepth,.13f,nearLeaf);
    if(sky[i]){
     float cloud=sm(180,244,c.r);
-    C skyColor=mix(s.upper,s.lower,sat(y/337.f));
+
     c=mix(skyColor,mix(s.cloudBase,s.cloudTop,cloud),cloud)+C{12,12,9}*cloud;
     auto column=clouds.data()+y*1024;
     int pos=x+int(advection);
@@ -148,18 +160,19 @@ struct Glazing{
    // Beer-Lambert approximation with a longer path to distant buildings.
    float haze=hazeTable[int(256*sat(z))];
    if(sky[i])haze*=.35f;
-   haze=mix(haze,mix(.93f+.07f*sm(403,364,y),.22f,nearLeaf),bank);
+   haze=mix(haze,mix(horizonFog,.22f,nearLeaf),bank);
    c=mix(c,mist,haze);
-   if(y>380)c=c+C{9,16,20}*(wet*hash(x/7,y/2));
-   if(!sky[i]&&!nearLeaf&&y>320)c=mix(c,mist,.48f*thick*sm(440,357,y));
+   if(y>380&&wet>0)c=c+C{9,16,20}*(wet*hash(x/7,y/2));
+   if(!sky[i]&&!nearLeaf&&y>320)c=mix(c,mist,grey);
    if(y>320&&y<465)c=mix(c,mist,bank*(1-nearLeaf)*.84f);
    // Shallow Fresnel wash and a slanting reflection of the upper reveal.
    if(!open||x<273||y<237){
-    float glint=box(x+.38f*y,171,192,13)+.35f*box(x+.38f*y,205,210,4);
+    float glint=reflection[i];
     c=mix(c,paneTint,.018f+.024f*wet+glint*(.035f+.055f*s.lamp));
    }
    if(s.stars>.01f&&sky[i]&&hash(x,y)>.9991f)c=c+C{122,128,135}*(s.stars*(1-m.cloud));
    write(&out[4*j],c);
+  }
   }
   });
   auto put=[&](int x,int y,C color,float a){

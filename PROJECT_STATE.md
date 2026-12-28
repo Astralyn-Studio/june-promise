@@ -1,5 +1,7 @@
 # P5.3 渲染革新
 
+已构建 Windows x64 候选版。新增 WGL 双阶段投影和材质合成、GDI 局部重用、D 菜单后端和帧率控制、关屏暂停及离线诊断。735,840 组太阳采样和 9 种天气回归通过。恢复时沿用该分支，先读 p53/REPORT.md 与 p5/WINDOWS.md。
+
 从 eb79082 分出 dev/p5-render-performance。先读 [计时说明](p53/REPORT.md)。发版配置提交含 [preview] 才会在此分支推送时启动发行。
 
 # P5.2 光落窗前 · v0.6.2-preview

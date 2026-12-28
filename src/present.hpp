@@ -2,22 +2,30 @@
 #include <GL/gl.h>
 #include "core.hpp"
 #include "scaler.hpp"
+#include "gpu.hpp"
 struct Presenter {
+ LayerGL layers;
+ int preference=-1;
+ std::string adapter;
+ bool softwareGL=false,simulateInitFailure=false;
  Scaler scale;
  HWND window{}; HDC dc{}; HGLRC rc{}; GLuint tex{};
  BITMAPINFO bitmap{}; int width=0,height=0;
  std::string driver="GDI";
- void setup(HWND hwnd,int w,int h,bool software){
+ void setup(HWND hwnd,int w,int h,int backend){
+  preference=backend;adapter.clear();softwareGL=false;
   width=w;height=h;window=hwnd;dc=GetDC(hwnd);
   auto& bi=bitmap.bmiHeader;
   bi.biSize=sizeof(bi);bi.biWidth=w;bi.biHeight=-h;
   bi.biPlanes=1;bi.biBitCount=32;bi.biCompression=BI_RGB;
-  if(software)return;
+  if(backend==2)return;
   PIXELFORMATDESCRIPTOR fmt={};
   fmt.nSize=sizeof(fmt);fmt.nVersion=1;fmt.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;
   fmt.iPixelType=PFD_TYPE_RGBA;fmt.cColorBits=24;
-  int id=ChoosePixelFormat(dc,&fmt);
-  if(!id||!SetPixelFormat(dc,id,&fmt))return;
+  if(!GetPixelFormat(dc)){
+   int id=ChoosePixelFormat(dc,&fmt);
+   if(!id||!SetPixelFormat(dc,id,&fmt))return;
+  }
   rc=wglCreateContext(dc);
   if(!rc||!wglMakeCurrent(dc,rc)){dropGL();return;}
   GLint maxSize=0;glGetIntegerv(GL_MAX_TEXTURE_SIZE,&maxSize);
@@ -30,10 +38,25 @@ struct Presenter {
   glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,w,h,0,0x80E1,GL_UNSIGNED_BYTE,nullptr);
   if(glGetError()!=GL_NO_ERROR){dropGL();return;}
   glEnable(GL_TEXTURE_2D);
-  driver=(const char*)glGetString(GL_RENDERER);
+  const auto* name=glGetString(GL_RENDERER);
+  const auto* version=glGetString(GL_VERSION);
+  if(!name||!version){dropGL();return;}
+  adapter=std::string((const char*)name)+" / "+(const char*)version;
+  for(auto key:{"llvmpipe","softpipe","GDI Generic","Software Rasterizer","Microsoft Basic","SwiftShader"})
+   if(adapter.find(key)!=std::string::npos)softwareGL=true;
+  if((!backend&&softwareGL)||maxSize<3840||simulateInitFailure||!layers.init()){dropGL();return;}
+  driver="GL layers "+adapter;
  }
  void dropGL(){
-  if(rc){if(tex)glDeleteTextures(1,&tex);wglMakeCurrent(nullptr,nullptr);wglDeleteContext(rc);}
+  if(rc){
+   if(wglMakeCurrent(dc,rc)){
+    layers.close();releasePanel();
+    if(tex)glDeleteTextures(1,&tex);
+    wglMakeCurrent(nullptr,nullptr);
+   }else layers=LayerGL{};
+   wglDeleteContext(rc);
+  }
+  tex=panel=0;pw=ph=0;
   rc=nullptr;driver="GDI";
  }
  GLuint panel=0;int pw=0,ph=0;
@@ -51,6 +74,14 @@ struct Presenter {
    SetDIBitsToDevice(dc,r.x,r.y,r.w,r.h,0,0,0,r.h,patch.data(),&bitmap,DIB_RGB_COLORS);
   }
   (void)h;
+ }
+ void select(int backend){
+  if(backend==preference)return;
+  close();setup(window,width,height,backend);
+ }
+ bool current(){
+  if(rc&&wglGetCurrentContext()!=rc&&!wglMakeCurrent(dc,rc))dropGL();
+  return rc!=nullptr;
  }
  void composite(const uint32_t* data,int a,int b,int w,int h,bool fill=false){
   auto v=june::fit(w,h);
@@ -84,7 +115,7 @@ struct Presenter {
   if(a==v.w&&b==v.h)SetDIBitsToDevice(dc,v.x,v.y,a,b,0,0,0,b,data,&bitmap,DIB_RGB_COLORS);
   else StretchDIBits(dc,v.x,v.y,v.w,v.h,0,0,a,b,data,&bitmap,DIB_RGB_COLORS,SRCCOPY);
  }
- void close(){releasePanel();dropGL();if(dc)ReleaseDC(window,dc);dc=nullptr;}
+ void close(){dropGL();if(dc)ReleaseDC(window,dc);dc=nullptr;}
  void present(const june::Bytes& data,int w,int h,bool force){
   if(!dc||!w||!h)return;
   auto v=june::fit(w,h);

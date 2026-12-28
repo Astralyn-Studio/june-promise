@@ -12,7 +12,10 @@ struct Desktop {
  bool tray=false,wanted=false,locked=false,disconnected=false,sleeping=false;
  bool throttle=true,battery=true,quiet=false,effects=true,fill=false;
  bool covered=false,onBattery=false,dirty=false;
- int attempts=0,quality=0;
+ int attempts=0,quality=0,backend=0,cap=0;
+ inline static constexpr GUID monitorPower={0x6fe69556,0x704a,0x47a0,{0x8f,0x24,0xc2,0x8d,0x93,0x6f,0xda,0x47}};
+ bool screenOff=false;
+ HPOWERNOTIFY powerEvent=nullptr;
  double next=0;
  wstring directory,device;
  struct Screen {RECT rect;wstring name;};
@@ -143,7 +146,7 @@ struct Desktop {
    detach();return false;
   }
 
-  canvas.setup(child,1672,941,true);
+  canvas.setup(child,1672,941,backend);
   if(!canvas.dc){detach();return false;}
   ShowWindow(child,SW_SHOWNOACTIVATE);
   dirty=true;log("attached");
@@ -163,10 +166,13 @@ struct Desktop {
   wcscpy(icon.szTip,L"六月之约 · 右键设置");
   addTray();
   WTSRegisterSessionNotification(h,NOTIFY_FOR_THIS_SESSION);
+  powerEvent=RegisterPowerSettingNotification(h,&monitorPower,DEVICE_NOTIFY_WINDOW_HANDLE);
   auto file=dir+L"\\desktop.ini";
   auto get=[&](const wchar_t* key,int def){return int(GetPrivateProfileIntW(L"desktop",key,def,file.c_str()));};
   throttle=get(L"fullscreen",1);battery=get(L"battery",1);
   quiet=get(L"quiet",0);effects=get(L"effects",1);fill=get(L"fill",0);
+  backend=std::clamp(get(L"backend",0),0,2);
+  cap=std::clamp(get(L"cap",0),0,3);
   quality=std::clamp(get(L"quality",0),0,3);
   wchar_t name[64]{};
   GetPrivateProfileStringW(L"desktop",L"device",L"",name,64,file.c_str());
@@ -178,6 +184,7 @@ struct Desktop {
   if(auto f=_wfopen(tmp.c_str(),L"wb")){
    int n=fprintf(f,"[desktop]\r\nfullscreen=%d\r\nbattery=%d\r\nquiet=%d\r\neffects=%d\r\nfill=%d\r\nquality=%d\r\ndevice=%ls\r\n",
     throttle,battery,quiet,effects,fill,quality,device.c_str());
+   if(fprintf(f,"backend=%d\r\ncap=%d\r\n",backend,cap)<0)n=-1;
    if(!fclose(f)&&n>0&&MoveFileExW(tmp.c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))return;
   }
   MessageBoxW(owner,L"桌面选项保存失败",title,MB_ICONWARNING);
@@ -196,7 +203,7 @@ struct Desktop {
     RegSetKeyValueW(HKEY_CURRENT_USER,runKey,L"JunePromise",REG_SZ,command.c_str(),DWORD((command.size()+1)*sizeof(wchar_t)));
   if(result!=ERROR_SUCCESS)MessageBoxW(owner,L"登录启动设置失败",title,MB_ICONWARNING);
  }
- bool suspended()const{return locked||disconnected||sleeping;}
+ bool suspended()const{return locked||disconnected||sleeping||screenOff;}
  void policy(){
   SYSTEM_POWER_STATUS power{};
   onBattery=battery&&GetSystemPowerStatus(&power)&&power.ACLineStatus==0;
@@ -208,6 +215,7 @@ struct Desktop {
  void close(){
   detach();
   Shell_NotifyIconW(NIM_DELETE,&icon);
+  if(powerEvent)UnregisterPowerSettingNotification(powerEvent);
   WTSUnRegisterSessionNotification(owner);
  }
 };

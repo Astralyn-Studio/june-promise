@@ -9,7 +9,8 @@ struct Finish {
  Bytes detail,canvas,under;
  Chalk chalk,prior;
  int width=0,height=0,lastLevel=-1;
- bool refresh=true;
+ bool refresh=true,wasShader=false;
+ uint64_t previousRevision=0;
  std::vector<View> updates;
  float previousOpacity=-1;
  float previousFade=-1;
@@ -129,12 +130,13 @@ struct Finish {
    float cx=(x+motion*wind)*scale,cy=(y+motion*.58f*wind)*scale;
    C green=mix(C{82,112,67},C{208,226,91},hash(i,99))*s.hemi;
    green=green*(1-.34f*stage.field.wet-.19f*weather.cloud)+C{14,3,3}*(1-s.season);
-   for(int b=int(cy-len);b<=cy+len;b++)for(int a=int(cx-len);a<=cx+len;a++){
-    if(!glassAt(int(a/scale),int(b/scale)))continue;
+   // Bound a rotated lanceolate leaf by its support along both axes.
+   float halfX=len*(fabsf(dx)+.38f*fabsf(dy)),halfY=len*(fabsf(dy)+.38f*fabsf(dx));
+   for(int b=int(cy-std::min(len,halfY));b<=int(cy+std::min(len,halfY));b++)for(int a=int(cx-std::min(len,halfX));a<=int(cx+std::min(len,halfX));a++){
     float along=((a-cx)*dx+(b-cy)*dy)/len;
     float across=((b-cy)*dx-(a-cx)*dy)/len;
     float d=(.38f*(1-along*along)-fabsf(across))*len;
-    if(d<=0)continue;
+    if(d<=0||!glassAt(int(a/scale),int(b/scale)))continue;
     auto p=&canvas[4*(b*width+a)];
     float shade=.76f+.27f*sm(0,1,d)+.12f*sm(-.04f,.04f,across);
     C col=green*shade+C{21,24,14}*(sm(.065f,0,fabsf(across))*s.light);
@@ -143,7 +145,8 @@ struct Finish {
   }
  }
  void compose(const Film& film,Atmosphere& stage,const Sky& sky,const Bytes& light,
-              int day,const Options& opt,int revision,float fade,float opacity){
+              int day,const Options& opt,int revision,float fade,float opacity,bool shader=false){
+  if(wasShader!=shader){refresh=true;wasShader=shader;}
   if(revision!=generation){
    prior=std::move(chalk);
    chalk.build(film,day,opt,width,height);
@@ -207,7 +210,8 @@ struct Finish {
     src+=4*w;
     if(x+w>width*384/W||j>=height*576/H)memcpy(&canvas[4*(j*width+x)],dst,w*4);
    }
-  },width>=2560?&stage.pair:nullptr);
+  },width>=2560?&stage.pair:nullptr,previousRevision==stage.revision,shader);
+  previousRevision=stage.revision;
   if(refresh||previousFade!=fade||previousOpacity!=opacity){
    int left=560*width/W,top=211*height/H;
    updates.push_back({left,top,1200*width/W-left,506*height/H-top});
@@ -223,12 +227,13 @@ struct Finish {
    }
   };
   restore(0,0,384,576);
-  if(!chalk.ink.empty()||!prior.ink.empty())restore(560,211,1200,506);
+  if(!shader&&(!chalk.ink.empty()||!prior.ink.empty()))restore(560,211,1200,506);
   meter::mark(7);
   canopy(stage,sky);
   meter::mark(8);
   beads(stage,sky,light,canvas,width,height);
   meter::mark(9);
+  if(shader)return;
   cloth(film,stage.pane,canvas,width,height,stage.pair);
   meter::mark(10);
   if(fade<1)prior.draw(canvas,(1-fade)*opacity);

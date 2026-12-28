@@ -71,6 +71,14 @@ void desktopMenu(){
  const wchar_t* labels[]={L"自动",L"1080p",L"2K · 1440p",L"4K · 2160p"};
  for(int i=0;i<4;i++)AppendMenuW(quality,MF_STRING|(d.quality==i?MF_CHECKED:0),50+i,labels[i]);
  AppendMenuW(menu,MF_POPUP,(UINT_PTR)quality,L"合成分辨率");
+ HMENU engines=CreatePopupMenu(),rates=CreatePopupMenu();
+ const wchar_t* modes[]={L"自动 · 软件设备用 GDI",L"OpenGL 分层",L"GDI 兼容"};
+ for(int i=0;i<3;i++)AppendMenuW(engines,MF_STRING|(d.backend==i?MF_CHECKED:0),60+i,modes[i]);
+ auto& current=d.child?d.canvas:app.display;
+ AppendMenuW(menu,MF_POPUP,(UINT_PTR)engines,current.rc?(current.softwareGL?L"后端 · OpenGL 软件":L"后端 · OpenGL 分层"):L"后端 · GDI");
+ const wchar_t* fps[]={L"跟随风铃设置",L"30 FPS · 高品质",L"20 FPS · 均衡",L"15 FPS · 限帧"};
+ for(int i=0;i<4;i++)AppendMenuW(rates,MF_STRING|(d.cap==i?MF_CHECKED:0),70+i,fps[i]);
+ AppendMenuW(menu,MF_POPUP,(UINT_PTR)rates,L"目标帧率");
  item(4,L"等比填充壁纸（关闭则适应）",d.fill);
  item(5,L"登录时启动壁纸",d.startup());
  item(6,L"全屏应用覆盖时暂停",d.throttle);
@@ -99,6 +107,8 @@ void desktopMenu(){
   case 10:d.log("manual");return;
   case 11:app.quit=true;return;
   default:
+   if(id>=60&&id<=62){d.backend=id-60;app.finish.refresh=true;break;}
+   if(id>=70&&id<=73){d.cap=id-70;break;}
    if(id>=50&&id<=53){d.quality=id-50;break;}
    if(id<100||size_t(id-100)>d.screens.size())return;
    d.device=id==100?L"":d.screens[id-101].name;
