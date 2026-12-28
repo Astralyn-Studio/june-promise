@@ -71,6 +71,10 @@ struct Glazing{
    wiggle[y]=int(roundf(std::min(3.8f,m.wind*.34f)*force*(sinf(t*1.68f+.036f*y)+gust*cross)));
    drift[y]=int(6*sinf(t*.08f+y*.004f)+3*cosf(t*.11f+y*.012f));
   }
+  // Fog optical depth only varies with layer distance within a frame.
+  float hazeTable[257];
+  float thickness=.11f*thick+.14f*drizzle+.64f*storm+.20f*snow+fog*.72f;
+  for(int i=0;i<=256;i++)hazeTable[i]=1-expf(-thickness*i/256);
   // Landscape, moving high clouds and trees, all clipped at the glazing.
   for(int y=0;y<GH;y++)for(int x=0;x<GW;x++){
    int i=y*GW+x,j=y*W+x;
@@ -114,8 +118,7 @@ struct Glazing{
     if(snowDepth>0&&leafEdge[i]&&y>2&&!leafEdge[i-2*GW])c=mix(c,mist,snowDepth);
    }
    // Beer-Lambert approximation with a longer path to distant buildings.
-   float opticalDepth=(.11f*thick+.14f*drizzle+.64f*storm+.20f*snow+fog*.72f)*z;
-   float haze=1-expf(-opticalDepth);
+   float haze=hazeTable[int(256*sat(z))];
    if(sky[i])haze*=.35f;
    haze=mix(haze,mix(.93f+.07f*sm(403,364,y),.22f,nearLeaf),bank);
    c=mix(c,mist,haze);

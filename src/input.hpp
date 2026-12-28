@@ -80,9 +80,10 @@ void invoke(int id){
  if(id>=202|| (id==Reset&&ui.page==9)){
   auto &w=app.weather;
   if(id==Reset){w={};w.place=app.localPoint;app.trial=0;}
-  if(id==202&&(!w.live||app.offline)){ui.say(L"请先开启天气同步");return;}
+  if((id==202||id==204)&&app.offline){ui.say(L"离线启动");return;}
+  if(id==202&&!w.live){ui.say(L"请先开启天气同步");return;}
   if(id==203){app.restoreLive();ui.touched=true;return;}
-  if(id==204){if(app.offline){ui.say(L"离线启动");return;}w.live=!w.live;}
+  if(id==204)w.live=!w.live;
   if(id==209)w.place=app.localPoint;
   if(id>=210&&id<=213)w.place=meteo::locations[id-210];
   if(id>=220&&id<=229)app.trial=id-220;

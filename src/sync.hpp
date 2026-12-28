@@ -82,6 +82,9 @@ struct Station{
      }
     }
    }
+   hold.lock();
+   if(stop||!config.live||!(config.place==point))continue;
+   hold.unlock();
    auto body=fetch(point);Sample data;
    bool good=parse(body,time(nullptr),data);
    if(good){
@@ -92,6 +95,7 @@ struct Station{
     }
    }
    hold.lock();
+   limit=steady_clock::now()+seconds(20);
    if(!(config.place==point)||!config.live){
     next=steady_clock::now()+seconds(20);retry=30;
     continue;
@@ -99,7 +103,6 @@ struct Station{
    int interval=good?pollSeconds(report.sample,data):retry;
    if(good)report={data,2,false};
    else{report.state=3;report.cached=report.sample.valid!=0;}
-   limit=steady_clock::now()+seconds(20);
    next=steady_clock::now()+seconds(interval);
    retry=good?30:std::min(600,retry*2);
   }

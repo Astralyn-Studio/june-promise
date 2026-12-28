@@ -6,7 +6,9 @@ struct Atmosphere:Stage{
  Glazing pane;
  std::vector<float> safeZone;
  int horizon=0,oldHorizon=-1;
- int slice=0; Bytes nextLight;
+ int slice=0; Bytes nextLight,projected;
+ float projectedAt=-1,projectedStrength=0;
+ bool projectionDirty=true;
  meteo::Blend field;
  float elapsed=0,paintTime=-10,air=0;
  bool open=true,water=true,flash=false;
@@ -50,10 +52,14 @@ struct Atmosphere:Stage{
   bool jump=std::abs(utc-last)>4||bearing!=oldBearing||lamps!=oldLamps||horizon!=oldHorizon;
   oldHorizon=horizon;
   // A time jump or crossing behind a skyline invalidates all old rays at once.
-  if(shadow<=0)rays.clear();
+  if(shadow<=0){rays.clear();projectionDirty=true;}
   if(jump||std::abs(utc-last)>=1||slice||elapsed-paintTime>.42f){
    if(jump||!slice){
-    project(s);pending=s;pendingWet=field.wet;pendingCloud=w.cloud;last=utc;oldBearing=bearing;oldLamps=lamps;paintTime=elapsed;
+    if(jump||utc!=last||(shadow>0&&pending.direct<=0)){
+     project(s);
+     projectionDirty=true;
+    }
+    pending=s;pendingWet=field.wet;pendingCloud=w.cloud;last=utc;oldBearing=bearing;oldLamps=lamps;paintTime=elapsed;
     slice=0;
    }
    // Spend up to eight frames computing the ambient buffer, then swap atomically.
@@ -94,28 +100,42 @@ struct Atmosphere:Stage{
      write(dest,c);
     }
    });
-   if(++slice==parts){still.swap(nextLight);slice=0;}
+   if(++slice==parts){still.swap(nextLight);slice=0;projectionDirty=true;}
   }
-  out=still;
   air+=dt*(.4f+.19f*w.wind*force);
-  if(shadow>0)pair.pass(int(rays.size()),[&](int b,int e){
-   for(int j=b;j<e;j++){
-    auto q=rays[j];int pixel=q.p/4;
-    float d=dapple(q.u+4*sinf(air+q.v*.024f),q.v+2*cosf(air*.74f+q.u*.045f));
-    float cloth=sm(305,424,q.u);
-    float transmission=1-cloth*(.26f+.065f*pane.sway+.075f*sinf(q.u*.19f+pane.sway));
-    float cloudShade=1-w.cloud*(.38f+.34f*sinf(q.u*.014f+elapsed*.22f+q.v*.004f));
-    float foliage=.49f+.35f*s.season;
-    float k=q.weight*(1-foliage*(1-d))*transmission*cloudShade*shadow;
-    auto ptr=&out[q.p];C c=read(ptr);
-    if(paint[pixel].mat==Board)k*=1-.72f*box(pixel%W,617,1145,66);
-    if(paint[pixel].mat==Floor)k*=1.29f;
-    C incident=(C{78,64,45}+c*.06f)*s.beam*k;
-    // Channel headroom keeps highlights on the wood and paper.
-    C room=C{255,255,255}-c;
-    write(ptr,c+incident*C{sat(room.r*.009f),sat(room.g*.009f),sat(room.b*.009f)});
+  // Reuse the slow canopy pass while glazing and the clock keep animating.
+  // Never reuse a sunlit frame across a visibility boundary or a time jump.
+  bool visible=shadow>0&&!rays.empty();
+  if(visible&&(projectionDirty||elapsed-projectedAt>=.12f||fabsf(shadow-projectedStrength)>.025f)){
+   projected=still;
+   projectedAt=elapsed;projectedStrength=shadow;projectionDirty=false;
+   float slide[512],lift[512],veil[512],wave[512];
+   for(int i=0;i<512;i++){
+    slide[i]=4*sinf(air+i*.024f);
+    lift[i]=2*cosf(air*.74f+i*.045f);
+    veil[i]=1-sm(305,424,i)*(.26f+.065f*pane.sway+.075f*sinf(i*.19f+pane.sway));
+    wave[i]=1-w.cloud*(.38f+.34f*sinf(i*.024f+elapsed*.22f));
    }
-  });
+   pair.pass(int(rays.size()),[&](int b,int e){
+    for(int j=b;j<e;j++){
+     auto q=rays[j];int pixel=q.p/4;
+     // Window model bounds put both sample axes in [0, 511].
+     float d=dapple(q.u+slide[int(q.v)],q.v+lift[int(q.u)]);
+     float transmission=veil[int(q.u)];
+     float cloudShade=wave[int((q.u*.014f+q.v*.004f)/.024f)];
+     float foliage=.49f+.35f*s.season;
+     float k=q.weight*(1-foliage*(1-d))*transmission*cloudShade*shadow;
+     auto ptr=&projected[q.p];C c=read(ptr);
+     if(paint[pixel].mat==Board)k*=1-.72f*box(pixel%W,617,1145,66);
+     if(paint[pixel].mat==Floor)k*=1.29f;
+     C incident=(C{78,64,45}+c*.06f)*s.beam*k;
+     // Channel headroom keeps highlights on the wood and paper.
+     C room=C{255,255,255}-c;
+     write(ptr,c+incident*C{sat(room.r*.009f),sat(room.g*.009f),sat(room.b*.009f)});
+    }
+   });
+  }
+  out=visible?projected:still;
   pane.draw(out,s,w,dt,elapsed,field.wet,field.cover,force,open,water,bearing);
   hands(out,utc,s);
   return s;

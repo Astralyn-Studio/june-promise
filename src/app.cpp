@@ -291,7 +291,10 @@ struct App{
    }
    if(quit)break;
    double t=now();
-   if(t-lastCalendar>=1){lastCalendar=t;calendar();if(paused&&!previewDate)dirty=true;}
+   if(t-lastCalendar>=1){
+    lastCalendar=t;calendar();
+    if(paused&&!previewDate)dirty=true;
+   }
    updateDesktop(t);
    bool visible=!desk.suspended()&&(desk.wanted?(desk.child&&!desk.covered):(!IsIconic(win)&&w&&h));
    if(visible&&desk.child&&desk.dirty)dirty=true;

@@ -89,6 +89,10 @@ int main(){
  noSun(noon,330);
  auto incoming=stage.frame(f,out,evening,330,0,trial(1),.033f);
  assert(incoming.direct>0&&!stage.rays.empty());
+ assert(!stage.projected.empty());
+ auto projected=stage.projected;
+ stage.frame(f,out,evening,330,0,trial(1),.01f);
+ assert(stage.projected==projected);
  stage.horizon=30;
  noSun(evening,330);
  stage.horizon=0;

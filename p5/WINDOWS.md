@@ -24,3 +24,9 @@
 - 窗口预览下按 F8 采样 30 秒。关闭程序后，在解压目录用 PowerShell 运行 `./Windows-Check.ps1 -Seconds 300` 和 `./Windows-Check.ps1 -Seconds 300 -GDI`，结果在本地配置目录 Checks 下。这两次都测预览。壁纸模式用任务管理器或性能监视器记录进程指标。请排除单次启动和分辨率切换分配，另记录长时间峰值。
 - 退出前在 D 菜单关闭登录启动。该选项仅管理 HKCU 下 Software\Microsoft\Windows\CurrentVersion\Run 的 JunePromise 值。程序不写系统壁纸。配置位于 %LOCALAPPDATA%\JunePromise-Pudong。原 settings.ini 的上次保存为 settings.ini.bak，桌面偏好单独存放在 desktop.ini。程序关闭后可备份并移走 desktop.ini 来重置桌面选项。个人坐标可能存在 settings.ini 和 grid 文件中，诊断脚本只提取系统版本、桌面事件和性能 CSV。
 - P5 兼容包使用 P4 素材及 P5 第一阶段桌面代码。要回到纯预览版，请退出 P5 后运行 cfd45d5 对应的 v0.5.0。
+
+## P5.1 追加检查
+
+1. W 填写 WGS84，T 的环境页输入窗向和地平遮挡并保存。退出重开，检查自定义值仍在。切换遮挡从 0° 到高于太阳高度，原有直射光斑应立即消失。R 返回真实时间与联网模式，在 Offline.cmd 下仍保持离线。
+2. 清除日期应得到净板。在 S 中填入本地测试日期试验跨日，确认后恢复正式日期。屏幕时钟与试映不同步时检查电脑时间设置。
+3. 在桌面模式运行后，打开包所在目录的 PowerShell，执行 `./Windows-Check.ps1 -ObserveDesktop -Seconds 86400`。仅观察正在运行的一个进程，每约 30 秒将内存、CPU 累计秒数、句柄及可用的 GPU 计数器保存到 Checks。测试结束后壁纸继续运行。GPU 空值表示无法获取。保留期间的全屏、睡眠与天气切换时刻，检查资源在恢复后是否回落。脚本仍需在 Windows 上验收。

@@ -42,7 +42,12 @@ void updateDesktop(double t){
    }
   }
  }
+ bool wasCovered=d.covered;
  d.policy();
+ if(wasCovered&&!d.covered){
+  app.dirty=true;
+  if(app.scene)app.scene->last=-1e14;
+ }
 }
 void desktopMenu(){
  auto& d=app.desk;
