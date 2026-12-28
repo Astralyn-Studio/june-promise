@@ -1,0 +1,3 @@
+Resolution crossfade, blank board, dirty rectangles, wet-glass clipping, lamp fade and clearing passed
+Quality switching, wet pane, reference coordinates, 330-degree projection and incidence boundaries passed
+735840 solar samples, 9 scenes, precipitation, stale data, smoothing, wetness, location and date checks passed.

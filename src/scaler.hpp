@@ -1,10 +1,12 @@
 #pragma once
+#include "parallel.hpp"
 // Pixel-centered bilinear sampling, two 8-bit channels per multiply.
 // Avoid relying on driver-specific HALFTONE quality and high per-pixel cost.
 struct Scaler {
  struct Coord {int lo,hi;uint32_t weight;};
  std::vector<Coord> horizontal,vertical;
- std::vector<uint32_t> output,rowA,rowB;
+ struct Scratch {std::vector<uint32_t> output,rowA,rowB;};
+ Scratch lanes[2];
  static void map(std::vector<Coord>& a,int source,int target){
   a.resize(target);
   for(int i=0;i<target;i++){
@@ -20,9 +22,9 @@ struct Scaler {
  }
 
  june::Bytes previous;
- template<class Blit> void sample(const june::Bytes& src,int sw,int sh,int w,int h,bool force,Blit blit){
+ template<class Blit> void sample(const june::Bytes& src,int sw,int sh,int w,int h,bool force,Blit blit,JunePair* pair=nullptr){
   if((int)horizontal.size()!=w||(int)vertical.size()!=h){
-   map(horizontal,sw,w);map(vertical,sh,h);rowA.resize(w);rowB.resize(w);force=true;
+   map(horizontal,sw,w);map(vertical,sh,h);force=true;
   }
   if(previous.size()!=src.size())force=true;
   // Each tile compares its exact bilinear sampling footprint, including edge taps.
@@ -35,6 +37,13 @@ struct Scaler {
    }
    return false;
   };
+  // Independent horizontal bands reuse the scene's persistent partner.
+  // Only the memory compositor opts in. Win32 and GL calls stay on the UI thread.
+  constexpr int tw=112,th=80;
+  auto bands=[&](int first,int endRow){
+  auto& scratch=lanes[first/th];
+  auto& rowA=scratch.rowA;auto& rowB=scratch.rowB;auto& output=scratch.output;
+  rowA.resize(w);rowB.resize(w);
   auto patch=[&](int x,int y,int end,int bot){
    int width=end-x;
    if(output.size()<size_t(width)*(bot-y))output.resize(size_t(width)*(bot-y));
@@ -70,8 +79,7 @@ struct Scaler {
    }
    blit(x,y,width,bot-y,output.data());
   };
-  constexpr int tw=112,th=80;
-  for(int y=0;y<h;y+=th){
+  for(int y=first;y<h;y+=endRow-first==th?2*th:th){
    int bot=std::min(h,y+th),start=-1;
    for(int x=0;x<w;x+=tw){
     int end=std::min(w,x+tw);
@@ -81,6 +89,8 @@ struct Scaler {
    }
    if(start>=0)patch(start,y,w,bot);
   }
+  };
+  if(pair)pair->pass(th*2,bands);else bands(0,th*2);
   previous=src;
  }
 };

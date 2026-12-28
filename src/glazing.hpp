@@ -50,7 +50,10 @@ struct Glazing{
    int col=std::min(x/21,15);
    float horizon=mix(ridge[col],ridge[col+1],float(x%21)/21);
    leafEdge[i]=mask[i]&&(c.g>c.b+8||(c.g>c.r+21&&c.g>c.b-11));
-   sky[i]=mask[i]&&y<horizon&&!leafEdge[i]&&c.b>c.r-6;
+   // The conservative wet mask excludes some of the sky just beside the
+   // tilted casement. Relight those blue edge pixels but keep them dry.
+   sky[i]=y<horizon&&!leafEdge[i]&&c.b>c.r-6&&
+     (mask[i]||(x<301&&y>6+.455f*x&&c.b-c.r>72&&c.g-c.r>36));
    // Recover gauze opacity from clean and veiled radiance, limiting residuals at mullions.
    float top=20+0.25f*y+.00055f*y*y+.014f*std::max(y-380,0)*std::max(y-380,0);
    float zone=sm(top+18,top-8,x)*sm(562,549,y)*sm(342,331,x);
@@ -97,7 +100,7 @@ struct Glazing{
   pair.pass(GH,[&](int first,int end){
   for(int y=first;y<end;y++)for(int x=0;x<GW;x++){
    int i=y*GW+x,j=y*W+x;
-   if(!mask[i]){
+   if(!mask[i]&&!sky[i]){
     if(nativeCloth||veil[i]>.01f){
      C clean=read(&window[4*i]);
      C original=read(&out[4*j]);
@@ -112,7 +115,7 @@ struct Glazing{
    int ix=std::clamp(int(sample),0,GW-2);
    auto tap=[&](int u){
     int k=u+GW*y;
-    if(!mask[k]||sky[k]!=sky[i]||leafEdge[k]!=leafEdge[i])k=i;
+    if((!mask[k]&&!sky[k])||sky[k]!=sky[i]||leafEdge[k]!=leafEdge[i])k=i;
     return read(&window[k*4]);
    };
    C c=mix(tap(ix),tap(ix+1),sat(sample-ix));

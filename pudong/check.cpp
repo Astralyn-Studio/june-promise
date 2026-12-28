@@ -118,6 +118,7 @@ int main(){
  finish.configure(f,2);finish.compose(f,stage,sky,out,50,Options{},3,.45f,.9f);
  finish.configure(f,0);finish.compose(f,stage,sky,out,49,Options{},4,.5f,.9f);
  assert(finish.prior.ink.empty());
+ finish.configure(f,1); // exercise both parallel bands in the refresh check
  Options blank;blank.visible=0;
  finish.compose(f,stage,sky,out,0,blank,5,1,1);
  auto noInk=finish.canvas;

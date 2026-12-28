@@ -1,8 +1,8 @@
-# 六月之约 · 与现实同频 v0.6.1-preview
+# 六月之约 · 光落窗前 v0.6.2-preview
 
 Windows x64 预发布。按 S 填写正式考试日期，未设置时净板。T 光影与环境，W 天气，R 恢复实时，D 桌面与节能。
 
-[开发断点](PROJECT_STATE.md) · [天文与气象验证](p51/REPORT.md) · [使用说明](portable/使用说明.txt) · [真机验收](p5/WINDOWS.md)
+[开发断点](PROJECT_STATE.md) · [本轮画质与性能](p52/REPORT.md) · [素材与分层](p52/ASSETS.md) · [天文与气象验证](p51/REPORT.md) · [使用说明](portable/使用说明.txt) · [真机验收](p5/WINDOWS.md)
 
 以下为历史资料。
 

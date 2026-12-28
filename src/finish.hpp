@@ -45,12 +45,15 @@ struct Finish {
   float gloss=.34f+.59f*s.light+.17f*s.lamp;
   for(auto drop:pane.drops){
    float rx=drop.r,ry=rx*(1.09f+.55f*sm(4,85,drop.v));
+   float luster=gloss*(.84f+.16f*sinf(drop.x));
+   float slant=.09f*sinf(drop.x);
    int left=int((drop.x-rx-1)/sx),right=int((drop.x+rx+1)/sx);
    int top=int((drop.y-ry-1)/sy),bottom=int((drop.y+ry+1)/sy);
    for(int y=std::max(0,top);y<=bottom;y++)for(int x=std::max(0,left);x<=right;x++){
     float u=(x+.5f)*sx,v=(y+.5f)*sy;
     float a=(u-drop.x)/rx,b=(v-drop.y)/ry;
-    float d=a*a+b*b;
+    a+=slant*b*b;
+    float d=a*a*(1-.13f*b)+b*b;
     if(d>1.15f||!pane.paneWet(int(u),int(v),stage.open))continue;
     int tx=int(drop.x-1.4f*rx*a),ty=int(drop.y-1.5f*ry*b);
     if(!pane.paneWet(tx,ty,stage.open)){tx=int(u);ty=int(v);}
@@ -59,7 +62,7 @@ struct Finish {
     float lip=sm(.46f,.99f,d);
     float glint=sm(.106f,.008f,(a+.31f)*(a+.31f)+(b+.49f)*(b+.49f));
     float arc=sm(.4f,.8f,b)*sm(1.1f,.67f,d);
-    C color=lens*(.78f+.16f*b-.28f*lip)+C{204,229,250}*((glint+.53f*arc+.07f)*gloss);
+    C color=lens*(.78f+.16f*b-.28f*lip)+C{204,229,250}*((glint+.49f*arc+.07f)*luster);
     float mask=sat((1.09f-d)*rx*.74f/sx)*sm(.45f,1.1f,rx);
     write(pixel,mix(read(pixel),color,mask));
    }
@@ -135,7 +138,7 @@ struct Finish {
     auto p=&canvas[4*(b*width+a)];
     float shade=.76f+.27f*sm(0,1,d)+.12f*sm(-.04f,.04f,across);
     C col=green*shade+C{21,24,14}*(sm(.065f,0,fabsf(across))*s.light);
-    write(p,mix(read(p),col,sat(d)*.84f));
+    write(p,mix(read(p),col,sat(d)*(.75f-.25f*weather.cloud)));
    }
   }
  }
@@ -148,13 +151,17 @@ struct Finish {
    refresh=true;
   }
   updates.clear();
+  std::mutex changed;
   scaler.sample(light,W,H,width,height,refresh,[&](int x,int y,int w,int h,const void* patch){
    int edge=width*384/W,base=height*576/H;
    // Only submit the part outside the fabric rectangle. Otherwise a wide
    // tile spanning the window is copied to GDI twice on every update.
+   {
+   std::lock_guard<std::mutex> lock(changed);
    if(x+w>edge&&y<base)
     updates.push_back({std::max(x,edge),y,x+w-std::max(x,edge),std::min(h,base-y)});
    if(y+h>base)updates.push_back({x,std::max(y,base),w,y+h-std::max(y,base)});
+   }
    auto src=(const uint8_t*)patch;
    for(int j=y;j<y+h;j++){
     auto dst=&under[4*(j*width+x)];
@@ -199,7 +206,7 @@ struct Finish {
     src+=4*w;
     if(x+w>width*384/W||j>=height*576/H)memcpy(&canvas[4*(j*width+x)],dst,w*4);
    }
-  });
+  },width>=2560?&stage.pair:nullptr);
   if(refresh||previousFade!=fade||previousOpacity!=opacity){
    int left=560*width/W,top=211*height/H;
    updates.push_back({left,top,1200*width/W-left,506*height/H-top});
