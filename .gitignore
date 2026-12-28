@@ -14,3 +14,6 @@ __pycache__/
 .env.*
 
 node_modules/
+location.local.ini
+settings.ini
+grid-*.json

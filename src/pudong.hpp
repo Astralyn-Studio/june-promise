@@ -5,13 +5,14 @@ namespace june::light {
 struct Atmosphere:Stage{
  Glazing pane;
  std::vector<float> safeZone;
+ int horizon=0,oldHorizon=-1;
  int slice=0; Bytes nextLight;
  meteo::Blend field;
  float elapsed=0,paintTime=-10,air=0;
  bool open=true,water=true,flash=false;
  float force=1,level=-1;
  bool needLamp=false;
- Sky pending{0,180,0};
+ Sky pending{0,defaults::bearing,0};
  float pendingWet=0,pendingCloud=0;
  Atmosphere(const Film& f):Stage(f),pane(f),safeZone(N),nextLight(4*N){
   for(int i=0;i<N;i++)safeZone[i]=box(i%W,617,1145,66)*box(i/W,245,464,38);
@@ -19,15 +20,14 @@ struct Atmosphere:Stage{
  }
  Sky frame(Film&f,Bytes&out,double utc,int bearing,int lamps,meteo::Sample target,float dt,float tau=22){
   elapsed+=dt;field.update(target,dt,tau);auto& w=field.v;
-  Sky s(utc,bearing,lamps);
+  Sky s(utc,bearing,lamps,horizon);
   float snow=sat(w.snow*.45f),rain=sat(w.rain*.25f);
   float haze=sat(1-w.vis/5100);
   float cloudWave=.7f*sinf(elapsed*.27f)+.3f*sinf(elapsed*.139f+.35f);
   float density=sat(w.cloud+cloudWave*.84f*w.cloud*(1-w.cloud));
   float cut=std::max({sm(.08,.94,density),rain,snow,haze});
-  float beam=(1-cut)*(1-sm(.1f,1.4f,w.rain));
+  float beam=(1-cut)*(1-sm(.80f,.98f,w.cloud))*(1-sm(.1f,1.4f,w.rain));
   float dark=sat(.50f*w.cloud+.38f*rain+.25f*w.storm+.14f*haze);
-  float gold=s.gold*beam;
   s.direct*=beam;
   if(dark>.72f)needLamp=true;
   if(dark<.58f)needLamp=false;
@@ -42,10 +42,15 @@ struct Atmosphere:Stage{
   s.hemi=s.hemi*C{1-dark*.47f,1-dark*.36f,1-dark*.25f}+C{1,1,1}*pulse;
   s.upper=s.upper+C{145,153,164}*pulse;
   s.lower=s.lower+C{145,153,164}*pulse;
-  s.gold=gold;s.rose*=beam;
+  // Broad sky fill remains visible behind the sun-facing limit and in overcast.
+  // The painted dusk key has fixed highlights, so only projected rays add sun patches.
+  s.gold*=1-.72f*dark;s.rose*=1-.66f*dark;
   float shadow=s.direct;
   // Relight fixed geometry. Low-frequency artist keys guide luminance, never replace edges.
-  bool jump=std::abs(utc-last)>4||bearing!=oldBearing||lamps!=oldLamps;
+  bool jump=std::abs(utc-last)>4||bearing!=oldBearing||lamps!=oldLamps||horizon!=oldHorizon;
+  oldHorizon=horizon;
+  // A time jump or crossing behind a skyline invalidates all old rays at once.
+  if(shadow<=0)rays.clear();
   if(jump||std::abs(utc-last)>=1||slice||elapsed-paintTime>.42f){
    if(jump||!slice){
     project(s);pending=s;pendingWet=field.wet;pendingCloud=w.cloud;last=utc;oldBearing=bearing;oldLamps=lamps;paintTime=elapsed;
@@ -54,7 +59,9 @@ struct Atmosphere:Stage{
    // Spend up to eight frames computing the ambient buffer, then swap atomically.
    int parts=jump?1:8,lo=slice*N/parts,hi=(slice+1)*N/parts;
    const Sky& key=pending;
-   float twilight=sat(key.gold*1.26f)*sm(0,.27f,key.orientation)*sm(27,6,key.alt)*sm(-7,2,key.alt);
+   const float skyFill=sm(-12,23,key.alt)*(1-.46f*pendingCloud);
+   const float soften=sm(.48f,1,pendingCloud)*key.day*.12f;
+   const C windowFill=mix(C{12,18,28},C{21,23,28},pendingCloud);
    float bulbs=lamps==2?0:key.lamp;
    pair.pass(hi-lo,[&](int a,int b){
     a+=lo;b+=lo;
@@ -64,13 +71,11 @@ struct Atmosphere:Stage{
      auto c=v*key.room+C{5,8,14}*(1-key.light);
      const auto& material=paint[i];
      float safe=safeZone[i];
-     float bounce=material.rim*(.25f+.75f*key.day);
-     c=c+C{12,18,23}*bounce+C{23,11,3}*(key.gold*bounce);
-     if(material.mat==Floor)c=c+C{12,18,30}*(bounce+key.light*.16f);
-     if(twilight>0){
-      auto hue=read(&f.goldKey[i*4])*(1.f/104);
-      c=mix(c,v*hue,twilight*(.87f-.43f*safe));
-     }
+     if(material.mat==Table||material.mat==Floor||material.mat==Wall)
+      c=mix(c,C{133,151,173},soften*(.5f+material.rim));
+     float bounce=material.rim*skyFill;
+     c=c+windowFill*bounce+C{14,5,0}*(key.gold*bounce);
+     if(material.mat==Floor)c=c+C{12,18,30}*(.7f*bounce+key.light*.16f);
      if(bulbs>0){
       auto l=read(&f.nightKey[i*4])*(1.f/104);
       C lit=v*l;
@@ -97,9 +102,11 @@ struct Atmosphere:Stage{
    for(int j=b;j<e;j++){
     auto q=rays[j];int pixel=q.p/4;
     float d=dapple(q.u+4*sinf(air+q.v*.024f),q.v+2*cosf(air*.74f+q.u*.045f));
-    float transmission=1-sm(305,424,q.u)*(.25f+.1f*pane.sway);
+    float cloth=sm(305,424,q.u);
+    float transmission=1-cloth*(.26f+.065f*pane.sway+.075f*sinf(q.u*.19f+pane.sway));
     float cloudShade=1-w.cloud*(.38f+.34f*sinf(q.u*.014f+elapsed*.22f+q.v*.004f));
-    float k=q.weight*(.24f+.76f*d)*transmission*cloudShade;
+    float foliage=.49f+.35f*s.season;
+    float k=q.weight*(1-foliage*(1-d))*transmission*cloudShade*shadow;
     auto ptr=&out[q.p];C c=read(ptr);
     if(paint[pixel].mat==Board)k*=1-.72f*box(pixel%W,617,1145,66);
     if(paint[pixel].mat==Floor)k*=1.29f;

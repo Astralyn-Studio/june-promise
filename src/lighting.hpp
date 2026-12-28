@@ -58,6 +58,8 @@ struct Stage:RoomModel{
  void project(const Sky& s){
   rays.clear();
   if(s.direct>0)for(auto q:surfaces){
+   // x is distance into the classroom, z runs along the window wall.
+   // A ray only lights a receiver if its wall intersection passes through glazing.
    float u=q.z+q.x*s.along,v=q.height+q.x*s.down;
    if(u<-.04f||u>8.7f||v<.8f||v>3.6f)continue;
    float soft=.028f+.014f*q.x;
@@ -66,7 +68,7 @@ struct Stage:RoomModel{
    open*=sm(.042f-soft,.042f+soft,pane)*sm(.056f-soft,.056f+soft,abs(v-2.56f));
    if(open<.001f)continue;
    float screen=1-.5f*sm(6.4f,8.1f,u);
-   rays.push_back({4*q.i,q.accept*open*screen*s.direct,u*50.f+31,v*81.f+73});
+   rays.push_back({4*q.i,q.accept*open*screen,u*50.f+31,v*81.f+73});
   }
  }
  float dapple(float u,float v)const{
@@ -137,7 +139,7 @@ struct Stage:RoomModel{
   pair.pass(int(rays.size()),[&](int first,int end){
   for(int j=first;j<end;j++){
    auto& a=rays[j];
-   float light=dapple(a.u+sw[int(a.v)],a.v+up[int(a.u)])*a.weight;
+   float light=dapple(a.u+sw[int(a.v)],a.v+up[int(a.u)])*a.weight*s.direct;
    auto ptr=&out[a.p];C c=read(ptr);
    C gain=C{78,73,52}+c*.17f;
    if(paint[a.p/4].mat==Board)gain={151,129,34};

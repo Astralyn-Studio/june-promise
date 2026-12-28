@@ -27,6 +27,15 @@ int main(){
  assert(locations[0].path().find("31.23995&longitude=121.50094")!=std::string::npos);
  assert(days(20270102,86400LL*dateSerial(20270102)-28801)==1&&days(20270102,86400LL*dateSerial(20270102)-28800)==0);
  assert(days(20270201,86400LL*dateSerial(20270131)-28800)==1);
+ auto newYear=86400LL*dateSerial(20280101)-28800;
+ assert(days(20280101,newYear-1)==1&&days(20280101,newYear)==0);
+ assert(days(20280101,newYear+86400)==0);
+ assert(sun::midnight(newYear-1)==newYear-86400&&sun::midnight(newYear)==newYear);
+ assert(sun::midnight(newYear-7200)==newYear-86400);
+ assert(dateSerial(20270431)==-1&&dateSerial(20271301)==-1);
+ assert(pollSeconds({},trial(1))==900&&pollSeconds({},trial(4))==300);
+ assert(pollSeconds({},trial(6))==600);
+ assert(a.distanceKm(locations[0])>=0&&a.distanceKm(locations[0])<50);
  assert(days(20270201,86400LL*dateSerial(20270202)-28800)==0);
  assert(days(0,0)==-1&&dateSerial(20270229)==-1&&dateSerial(20280229)>0);
  assert(!a.fresh(0)&&!a.fresh(4102444800LL));
@@ -40,12 +49,16 @@ int main(){
  for(int i=0;i<400;i++)field.update(trial(1),1);
  assert(field.wet==0);
  int checks=0;
- for(int i=0;i<181;i++){
+ for(int i=0;i<365;i++){
   double t=86400.*(dateSerial(20270101)+i)-28800;
   sun::Day day(t);assert(day.rise<t+8*3600&&day.set>t+16*3600&&day.dawn<day.rise);
-  for(int hr=0;hr<24;hr++)for(int bearing:{0,90,180,270}){
-   light::Sky s(t+hr*3600,bearing,0);
-   if(s.alt<=0||s.orientation<.002f)assert(s.direct<.001f);
+  for(int minute=0;minute<1440;minute+=5)for(int bearing:{0,90,180,270,320,330,340}){
+   double utc=t+minute*60;
+   auto pos=sun::position(utc);
+   light::Sky s(utc,bearing,0);
+   const bool eligible=pos.alt>0&&std::abs(std::remainder(pos.az-bearing,360.))<90;
+   assert((s.direct>0)==eligible);
+   if(eligible)assert(std::isfinite(s.along)&&std::isfinite(s.down)&&s.down>0);
    checks++;
   }
  }
@@ -54,9 +67,9 @@ int main(){
  Film f(raw.data(),raw.size());
  for(int i:{1,2,3,4,5,6,7,8,9}){
   light::Atmosphere sim(f);
-  auto s=sim.frame(f,out,86400.*dateSerial(20270621)+8*3600,260,0,trial(i),1.f/30);
-  if(i==1)assert(s.direct>.5);
-  if(i==4||i==7)assert(s.direct==0);
+  auto s=sim.frame(f,out,86400.*dateSerial(20270621)+9.5*3600,330,0,trial(i),1.f/30);
+  if(i==1)assert(s.direct>.1f&&!sim.rays.empty());
+  if(i==3||i==4||i==7)assert(s.direct==0&&sim.rays.empty());
   assert(out.size()==1672*941*4);
  }
  assert(!light::glassAt(125,378)&&!light::glassAt(310,302)&&!light::glassAt(201,545));
@@ -64,7 +77,24 @@ int main(){
  assert(!stage.pane.paneWet(288,302,true)&&stage.pane.paneWet(288,302,false));
  double utc=86400.*dateSerial(20270621)+8*3600;
  assert(light::Sky(utc,260,0).direct>.5f&&light::Sky(utc,80,0).direct==0);
- for(int n=0;n<60;n++)stage.frame(f,out,utc,260,0,trial(4),.1f);
+ auto noSun=[&](double t,int bearing){
+  auto key=stage.frame(f,out,t,bearing,0,trial(1),.033f);
+  assert(key.direct==0&&stage.rays.empty());
+ };
+ double noon=utc-4*3600;
+ double evening=utc+1.5*3600;
+ assert(sun::incidence({0,0,0,20,240},330)==0);
+ assert(sun::incidence({0,0,0,20,60},330)==0);
+ assert(sun::incidence({0,0,0,0,330},330)==0);
+ noSun(noon,330);
+ auto incoming=stage.frame(f,out,evening,330,0,trial(1),.033f);
+ assert(incoming.direct>0&&!stage.rays.empty());
+ stage.horizon=30;
+ noSun(evening,330);
+ stage.horizon=0;
+ noSun(evening,150);
+ noSun(utc+4*3600,330);
+ for(int n=0;n<60;n++)stage.frame(f,out,utc,260,0,trial(4),.1f,.1f);
  assert(stage.pane.merges>0&&stage.field.wet>.9f);
  for(auto drop:stage.pane.drops)assert(stage.pane.paneWet(int(drop.x),int(drop.y),true));
  light::Finish finish;
@@ -79,6 +109,6 @@ int main(){
   finish.compose(f,stage,sky,out,0,Options{},2,1,.95f);
   assert(first!=finish.canvas);
  }
- std::cout<<"P5 quality switching, wet pane, 260-degree incidence, monthly boundaries and cached redraw passed\n";
+ std::cout<<"Quality switching, wet pane, reference coordinates, 330-degree projection and incidence boundaries passed\n";
  std::cout<<checks<<" solar samples, 9 scenes, precipitation, stale data, smoothing, wetness, location and date checks passed.\n";
 }

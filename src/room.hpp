@@ -32,21 +32,25 @@ inline float noise(float x,float y){
 }
 inline float bell(float x,float y){return expf(-x*x-y*y);}
 struct Sky {
- float alt,day,light,rose,gold,night,dusk,stars,lamp,orientation,penetration,along,down,direct,season;
+ float alt,day,light,rose,gold,night,dusk,stars,lamp,orientation,penetration=0,along=0,down=0,direct=0,season;
  C upper,lower,cloudTop,cloudBase,tint,room,beam,hemi;
- Sky(double utc,float bearing,int lamps){
+ Sky(double utc,float bearing,int lamps,float horizon=0){
   auto s=sun::position(utc);alt=s.alt;dusk=sm(-.5f,.5f,float(s.ha));
   // Dawn is cooler than evening. All phase boundaries are angles.
   day=sm(-3,25,alt);light=sm(-14,9,alt);night=sm(-2,-15,alt);
   rose=sm(-12,-3,alt)*sm(11,-2,alt);gold=sm(-5,5,alt)*sm(33,6,alt);
-  stars=sm(-6,-18,alt);season=sm(-21,22,s.dec);
-  float facing=cos((s.az-bearing)*sun::rad);
-  orientation=std::max(.001f,facing);
-  along=-sin((s.az-bearing)*sun::rad)/orientation;
-  down=tan(std::max(0.f,alt)*sun::rad)/orientation;
-  penetration=2.5f/(.0001f+down);
-  direct=sm(0,5,alt)*sm(0,.36f,facing)*(.65f+.35f*sm(0,13,alt));
-  float hours=sun::cycle(utc/3600.+8.,24.);
+  stars=sm(-6,-18,alt);season=sm(-20,22,s.dec);
+  const double angle=sun::windowAngle(s,bearing)*sun::rad;
+  orientation=std::max(0.,cos(angle));
+  const double incidence=sun::incidence(s,bearing);
+  if(incidence>0&&s.alt>horizon){
+   // Trace from each receiver toward the solar disk to intersect the left wall.
+   along=-sin(angle)/orientation;
+   down=tan(s.alt*sun::rad)/orientation;
+   penetration=2.5f/(.0001f+down);
+   direct=sm(horizon,horizon+.8f,alt)*sm(0,5,alt)*float(incidence)*(.65f+.35f*sm(0,13,alt));
+  }
+  float hours=sun::cycle(utc/3600.+sun::zone,24.);
   float occupied=sm(4.4,6.8,hours)*sm(23,20.6,hours);
   lamp=lamps==1?1.f:lamps==2?0.f:sm(5,-5.3f,alt)*(.16f+.84f*occupied);
   float blue=sm(-17,-5,alt);
@@ -66,6 +70,8 @@ struct Sky {
   room=mix(C{.135f,.189f,.359f},C{.366f,.401f,.638f},sm(-18,-4,alt));
   room=mix(room,C{.79f,.75f,.84f},sm(-4,8,alt));
   room=mix(room,C{.974f,.989f,1.013f},day);
+  // Cooler diffuse sky in winter, with a continuous transition through spring.
+  room=room*mix(C{.965f,.986f,1.035f},C{1.02f,1.01f,.99f},season*light);
   beam=mix(mix(C{1.28f,.60f,.23f},C{1.32f,.47f,.16f},dusk),C{1.0f,.85f,.59f},sm(0,37,alt));
  }
 };

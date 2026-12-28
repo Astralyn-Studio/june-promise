@@ -4,17 +4,17 @@
 1 ICON "windbell/chime.ico"
 301 RCDATA "src/ui.otf"
 1 VERSIONINFO
- FILEVERSION 0,6,0,0
- PRODUCTVERSION 0,6,0,0
+ FILEVERSION 0,6,1,0
+ PRODUCTVERSION 0,6,1,0
  FILETYPE VFT_APP
 BEGIN
  BLOCK "StringFileInfo"
  BEGIN
   BLOCK "080404B0"
   BEGIN
-   VALUE "FileDescription","六月之约 · 风物与流光"
+   VALUE "FileDescription","六月之约 · 与现实同频"
    VALUE "ProductName","June Promise"
-   VALUE "FileVersion","0.6.0 Preview"
+   VALUE "FileVersion","0.6.1 Preview"
    VALUE "OriginalFilename","JunePromise.exe"
   END
  END

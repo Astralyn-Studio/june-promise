@@ -1,7 +1,7 @@
 #pragma once
 namespace bell {
 constexpr U white=0xffffff;
-enum Key { Close=9, Live, Trial, Date, Clock, Timeline, Reset, Save, First, Clear, Exam, Show, Scale, PosX, PosY, Bearing, Compass, Animation, Full, Motion, Frost, Contrast, Fade, StartFull, Sample, RunDay, Back, More, Prev, Next, PrevYear, NextYear, Preset=50, Lamp=55, Rate=60, Theme=65, Menu=70, Cal=100 };
+enum Key { Close=9, Live, Trial, Date, Clock, Timeline, Reset, Save, First, Clear, Exam, Show, Scale, PosX, PosY, Bearing, Compass, Animation, Full, Motion, Frost, Contrast, Fade, StartFull, Sample, RunDay, Back, More, Prev, Next, PrevYear, NextYear, Horizon, Preset=50, Lamp=55, Rate=60, Theme=65, Menu=70, Cal=100 };
 struct Hit {int id;float x,y,w,h;};
 struct Skin {U frost,ink,sub,accent,active,shine;float depth;};
 constexpr Skin day{0xf8faf2,0x183543,0x38585e,0x146667,0x2d7777,0xf2fcff,.79};
@@ -33,10 +33,10 @@ struct Panel:Canvas {
  float twilight=0,dark=0;
  wstring info,typed;
  U fg=0,paper=0,detail=0;
- Options committed;Preferences prefs;int savedLight=0,savedWindow=180;
+ Options committed;Preferences prefs;int savedLight=0,savedWindow=180,savedHorizon=0;
  meteo::Settings prevWeather; int prevTrial=0;
- void snapshot(){prevWeather=app.weather;prevTrial=app.trial;committed=app.opt;prefs=app.pref;savedLight=app.lamps;savedWindow=app.bearing;touched=false;}
- void cancel(){if(touched){app.weather=prevWeather;app.trial=prevTrial;app.synchronize();app.opt=committed;app.pref=prefs;app.lamps=savedLight;app.bearing=savedWindow;app.calendar(true);touched=false;}}
+ void snapshot(){prevWeather=app.weather;prevTrial=app.trial;committed=app.opt;prefs=app.pref;savedLight=app.lamps;savedWindow=app.bearing;savedHorizon=app.horizon;touched=false;}
+ void cancel(){if(touched){app.weather=prevWeather;app.trial=prevTrial;app.synchronize();app.opt=committed;app.pref=prefs;app.lamps=savedLight;app.bearing=savedWindow;app.horizon=savedHorizon;app.calendar(true);touched=false;}}
  void say(wstring msg){info=msg;since=now();app.dirty=true;}
  void persist(){
   if(app.save(app.opt)){snapshot();say(L"设置已保存");}
@@ -280,7 +280,7 @@ struct Panel:Canvas {
   input(Exam,330,603,160,app.pref.examTime<0?L"未设置":hm(app.pref.examTime),g_clock);
   text(569,623,L"可选",14,s.sub,1);
   text(631,270,L"板书预览",17,s.ink,0,2);
-  text(1205,270,!app.opt.target?L"排版示例":L"按上海实际日期计算",14,s.accent,1);
+  text(1205,270,!app.opt.target?L"日期未设置":L"按上海实际日期计算",14,s.accent,1);
   photo(631,296,575,171,1.58,.57,.37);
   int value[]={app.opt.scale,app.opt.dx,app.opt.dy};
   const wchar_t* name[]={L"字号",L"水平位置",L"垂直位置"};
@@ -294,7 +294,7 @@ struct Panel:Canvas {
    text(1167,y,format(i?L"%d":L"%d %%",value[i]),15.5,s.ink,.5);
   }
   wstring hint=L"按上海自然日计数，试映不改变天数";
-  if(!app.opt.target)hint=L"128 天为排版示例，请按官方公布的日期填写";
+  if(!app.opt.target)hint=L"请按官方公布的日期填写";
   else if(app.pref.examTime>=0){
    auto seconds=86400LL*dateSerial(app.opt.target)+app.pref.examTime*60-28800-std::time(nullptr);
    hint=seconds<0?L"已到开考时刻，板书按上海自然日计数":
@@ -333,11 +333,14 @@ struct Panel:Canvas {
   dot(309,599,5,0xffb537);text(322,599,format(L"太阳 %.1f°",pos.az),15,s.sub);
   dot(443,599,5,bearing);text(456,599,L"左窗",15,s.sub);
   photo(630,256,576,214);
-  text(630,499,L"左窗朝向",16,s.ink);input(Bearing,1110,478,96,format(L"%d°",app.bearing));
+  text(630,499,L"窗向",16,s.ink);input(Bearing,683,478,83,format(L"%d°",app.bearing));
+  text(782,499,L"地平遮挡",15,s.sub);
+  input(Horizon,862,478,80,format(L"%d°",app.horizon));
+  text(953,499,app.horizon?L"建筑估算":L"无遮挡估算",14,s.sub);
   rule(630,527,576);text(630,556,L"教室顶灯",16,s.ink);
   segment(Lamp,1016,536,190,{L"自动",L"开",L"关"},app.lamps);
   rule(630,584,576);text(630,613,L"播放环境动画",16,s.ink);toggle(Animation,1159,613,!app.paused);
-  foot(L"拖动罗盘或输入角度　·　正北为 0°，顺时针增加");
+  foot(L"正北 0°，顺时针增加　·　地平遮挡 0 至 89°");
  }
  void secondary(){
   const wchar_t* title[]={L"显示与性能",L"常规设置",L"关于六月之约",L"天文数据"};
@@ -369,7 +372,7 @@ struct Panel:Canvas {
    sprite(4,698,221,76,76);
    text(795,245,L"六月之约",30,s.ink,0,2,2);
    text(797,281,L"JUNE PROMISE",13,s.sub,0,0,2);
-   text(698,340,L"琉璃窗语　 /　风铃　　v0.6.0 RC",18,s.accent);
+   text(698,340,L"琉璃窗语　 /　风铃　　v0.6.1-preview",18,s.accent);
    rule(698,377,500);
    const wchar_t* lines[]={L"S　中考倒计时　　　  T　时间与光影",L"F7　天文数据　　　　R　恢复实时",L"1 / 2 / 3　元旦、春季、夏至巡游",L"空格　暂停动画　　　F11　全屏",L"Esc　取消修改并返回　　右键　菜单"};
    for(int i=0;i<5;i++)text(699,418+42*i,lines[i],16.5,s.ink);

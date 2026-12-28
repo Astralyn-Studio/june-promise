@@ -6,9 +6,10 @@
 #include <cstdio>
 #include <ctime>
 #include <string>
+#include "location.hpp"
 namespace meteo {
 struct Point{
- int lat=3123995,lon=12150094;
+ int lat=defaults::latitude,lon=defaults::longitude;
  bool operator==(Point b)const{return lat==b.lat&&lon==b.lon;}
  std::string id()const{return std::to_string(lat)+"_"+std::to_string(lon);}
  std::string path()const{
@@ -16,11 +17,20 @@ struct Point{
   return std::string(s)+"&current=temperature_2m,relative_humidity_2m,precipitation,rain,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility&wind_speed_unit=ms&timeformat=unixtime&timezone=Asia%2FShanghai&forecast_days=1";
  }
 };
-constexpr Point locations[]={{},{3120861,12160889},{3119806,12169361},{3105886,12175625}};
+constexpr Point locations[]={{},
+                             {3120861,12160889},{3119806,12169361},{3105886,12175625}};
 struct Sample{
  int code=1;
  float cloud=.22f,rain=0,snow=0,wind=2,dir=150,gust=4,vis=26000,temp=19,rh=54,storm=0;
  long long valid=0,fetched=0;
+ double gridLat=91,gridLon=181;
+ double distanceKm(Point place)const{
+  if(std::abs(gridLat)>90||std::abs(gridLon)>180)return -1;
+  constexpr double rad=.017453292519943295;
+  double a=place.lat/1e5*rad,b=gridLat*rad;
+  double x=sin((b-a)/2),y=sin((gridLon-place.lon/1e5)*rad/2);
+  return 12742*asin(sqrt(std::clamp(x*x+cos(a)*cos(b)*y*y,0.,1.)));
+ }
  bool fresh(long long now)const{
   return valid>0&&fetched>0&&valid<=now+120&&fetched<=now+120&&now-valid<=2700&&now-fetched<=2700;
  }
@@ -60,7 +70,15 @@ inline bool parse(const std::string& s,long long now,Sample& result){
   if(*e!=','&&*e!='}')ok=false;
   return x;
  };
- Sample w;w.valid=(long long)num("time",1,4102444800.);w.fetched=now;
+ Sample w;
+ std::string current=std::move(a);
+ a=s.substr(0,p);
+ if(a.find("\"latitude\"")!=a.npos&&a.find("\"longitude\"")!=a.npos){
+  w.gridLat=num("latitude",-90,90);
+  w.gridLon=num("longitude",-180,180);
+ }
+ a=std::move(current);
+ w.valid=(long long)num("time",1,4102444800.);w.fetched=now;
  double seconds=num("interval",60,3600);
  if(!ok)return false;
  w.temp=num("temperature_2m",-95,65);w.rh=num("relative_humidity_2m",0,100);
@@ -75,6 +93,12 @@ inline bool parse(const std::string& s,long long now,Sample& result){
  w.snow=cm*3600/seconds;
  if(ice&&cm==0&&total>liquid)w.snow=.7*(total-liquid)*3600/seconds;
  w.storm=w.code>=95;result=w;return true;
+}
+inline int pollSeconds(const Sample& old,const Sample& next){
+ bool changing=old.valid&&(std::abs(next.cloud-old.cloud)>.24f||
+               std::abs(next.gust-old.gust)>4||std::abs(next.vis-old.vis)>5000);
+ if(next.rain>0||next.snow>0||next.storm||changing)return 300;
+ return next.cloud>.65f||next.vis<5000||next.gust>10?600:900;
 }
 struct Blend {
  Sample v;float wet=0,cover=0;bool ready=false;

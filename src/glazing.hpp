@@ -113,7 +113,9 @@ struct Glazing{
      c=mix(c,C{255,187,87},s.night*.87f);
     if(snowDepth>0&&leafEdge[i]&&y>2&&!leafEdge[i-2*GW])c=mix(c,mist,snowDepth);
    }
-   float haze=sat((.13f*thick+.23f*drizzle+.34f*storm+.21f*snow+fog*.39f)*z);
+   // Beer-Lambert approximation with a longer path to distant buildings.
+   float opticalDepth=(.11f*thick+.14f*drizzle+.64f*storm+.20f*snow+fog*.72f)*z;
+   float haze=1-expf(-opticalDepth);
    if(sky[i])haze*=.35f;
    haze=mix(haze,mix(.93f+.07f*sm(403,364,y),.22f,nearLeaf),bank);
    c=mix(c,mist,haze);
@@ -135,12 +137,12 @@ struct Glazing{
    if(f<=0)continue;
    float vy=(ice?29:355)*(1+1.75f*q.z);
    q.y=fmodf(q.y+dt*vy,570.f);q.x=fmodf(310+q.x+dt*(lean*vy+(ice?18*sinf(t*1.7f+q.a):0)),310.f);
-   float opacity=sat(f)*(.22f+.52f*q.z)*(.48f+.52f*s.light);
+   float opacity=sat(f)*(.15f+.49f*q.z+.13f*storm)*(.48f+.52f*s.light);
    if(ice){
     int r=int(2.5f*q.z);
     for(int a=-r;a<=r;a++)for(int b=-r;b<=r;b++)if(a*a+b*b<=r*r+1)put(q.x+a,q.y+b,{245,251,255},opacity);
    }else{
-    int len=3+int(13*q.z);
+    int len=2+int(10*q.z+5*storm);
     for(int d=0;d<len;d++)put(q.x-d*lean,q.y-d,{207,233,255},opacity*(1-d/float(len)));
    }
   }
@@ -161,7 +163,7 @@ struct Glazing{
    }
    if(a.r<=0)continue;
    a.v+=dt*(std::max(0.f,a.r-2.7f)*145-a.v*3.5f);
-   a.r+=dt*(.13f*storm-.09f-.002f*a.v);
+   a.r+=dt*(.13f*storm-.09f-.002f*a.v-.08f*(1-wet));
    a.y+=a.v*dt;
    if(!paneWet(int(a.x),int(a.y),open)){a.r=0;continue;}
    if(a.v>2)for(int y=int(a.y);y>=int(a.y-a.v*dt)&&y>=0;--y)

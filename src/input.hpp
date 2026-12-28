@@ -50,6 +50,10 @@ bool applyInput(){
    int m=n/100*60+n%100;
    if(id==Clock)pin(ui.date,m);else{app.pref.examTime=m;ui.touched=true;}
   }
+ }else if(id==Horizon){
+  ok=s.size()<=2&&n>=0&&n<=89;
+  if(!ok){ui.say(L"请输入 0 至 89 的整数");return false;}
+  app.horizon=n;ui.touched=true;
  }else if(id==Bearing){
   ok=s.size()<=3&&n<=359;if(ok){app.bearing=n;ui.touched=true;}
  }
@@ -75,10 +79,11 @@ void invoke(int id){
  if(id==214||id==215){ui.edit=id;ui.typed.clear();return;}
  if(id>=202|| (id==Reset&&ui.page==9)){
   auto &w=app.weather;
-  if(id==Reset){w={};app.trial=0;}
-  if(id==202&&!w.live){ui.say(L"请先开启天气同步");return;}
-  if(id==203){app.trial=0;w.live=1;app.switchScene(0);}
-  if(id==204)w.live=!w.live;
+  if(id==Reset){w={};w.place=app.localPoint;app.trial=0;}
+  if(id==202&&(!w.live||app.offline)){ui.say(L"请先开启天气同步");return;}
+  if(id==203){app.restoreLive();ui.touched=true;return;}
+  if(id==204){if(app.offline){ui.say(L"离线启动");return;}w.live=!w.live;}
+  if(id==209)w.place=app.localPoint;
   if(id>=210&&id<=213)w.place=meteo::locations[id-210];
   if(id>=220&&id<=229)app.trial=id-220;
   if(id>=230&&id<=232)w.power=(id-229)*50;
@@ -92,7 +97,7 @@ void invoke(int id){
  if(id>=Menu&&id<Menu+8){
   int target[]={1,2,7,0,0,0,5,0};
   if(target[id-Menu]){ui.go(target[id-Menu]);return;}
-  if(id==Menu+3)app.switchScene(0);
+  if(id==Menu+3)app.restoreLive();
   if(id==Menu+4)app.pause(!app.paused);
   if(id==Menu+5)app.fullscreen();
   if(id==Menu+7)app.quit=true;
@@ -107,7 +112,7 @@ void invoke(int id){
  if(id>=Rate&&id<Rate+3){int hz[]={15,24,30};p.rate=hz[id-Rate];ui.touched=true;return;}
  if(id>=Theme&&id<Theme+3){p.theme=id-Theme;ui.touched=true;return;}
  switch(id){
- case Clock:case Date:case First:case Bearing:case Exam:
+ case Clock:case Date:case First:case Bearing:case Horizon:case Exam:
   ui.edit=id;ui.typed.clear();
   if(id==Date){ui.calMode=1;ui.month=ui.date/100;}
   break;
@@ -115,7 +120,7 @@ void invoke(int id){
  case Clear:app.opt.target=0;p.examTime=-1;boardDirty();break;
  case Reset:
   if(ui.page==1){app.opt=Options{};p.examTime=-1;boardDirty();}
-  if(ui.page==3){app.bearing=180;app.lamps=0;app.pause(false);}
+  if(ui.page==3){app.bearing=app.localBearing;app.horizon=0;app.lamps=0;app.pause(false);}
   if(ui.page==4){p.rate=30;p.glass=1;p.motion=1;p.startFull=0;}
   if(ui.page==5){p.contrast=0;p.theme=0;p.fade=1;p.startFull=0;p.motion=1;}
   ui.touched=true;break;
@@ -137,6 +142,7 @@ void invoke(int id){
 void nudge(int id,int d){
  app.dirty=true;
  if(id==Timeline||id==Clock)pin(ui.date,ui.minute+d);
+ if(id==Horizon){app.horizon=clamp(app.horizon+d,0,89);ui.touched=true;}
  if(id==Bearing||id==Compass){app.bearing=(app.bearing+360+d)%360;ui.touched=true;}
  if(id==Scale)app.opt.scale=clamp(app.opt.scale+d,84,103);
  if(id==PosX)app.opt.dx=clamp(app.opt.dx+d,-22,22);
@@ -181,7 +187,7 @@ void key(int k){
  case 'S':ui.go(1);break;
  case VK_F7:ui.go(7);break;
  case 'W':ui.go(9);break;
- case 'R':app.trial=0;app.switchScene(0);break;
+ case 'R':app.restoreLive();break;
  case '1':case '2':case '3':app.switchScene(k=='1'?20270101:k=='2'?20270321:20270621);break;
  case VK_SPACE:app.pause(!app.paused);break;
  case VK_F8:if(!app.stats.active){app.pause(false);invoke(Sample);}break;

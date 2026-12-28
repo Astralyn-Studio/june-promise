@@ -78,14 +78,46 @@ struct App{
  Options opt; Preferences pref;
  meteo::Settings weather;
  meteo::Station station;
+ meteo::Point activePoint, localPoint;
+ int localBearing=defaults::bearing,horizon=0,profileId=0;
+ void loadLocalProfile(){
+  wchar_t module[MAX_PATH]{};
+  DWORD len=GetModuleFileNameW(nullptr,module,MAX_PATH);
+  if(!len||len>=MAX_PATH)return;
+  wstring path(module);
+  path.resize(path.find_last_of(L"\\")+1);
+  path+=L"location.local.ini";
+  auto read=[&](const wchar_t* key){
+   return int(GetPrivateProfileIntW(L"location",key,INT_MAX,path.c_str()));
+  };
+  int id=read(L"id"),angle=read(L"bearing");
+  meteo::Point point{read(L"latitudeE5"),read(L"longitudeE5")};
+  if(id<=0||id==INT_MAX||angle<0||angle>=360||
+     point.lat < -8900000||point.lat>8900000||point.lon < -18000000||point.lon>18000000)return;
+  localPoint=point;localBearing=angle;
+  if(id==profileId)return;
+  profileId=id;weather.place=point;bearing=angle;
+  if(!save(opt))MessageBoxW(nullptr,L"本地设置保存失败",title,MB_ICONWARNING);
+ }
  int trial=0;bool offline=false;
  void synchronize(bool refresh=false){
   sun::lat=weather.place.lat/1e5;sun::lon=weather.place.lon/1e5;
-  if(scene)scene->last=-1e14;
-  station.set(weather,refresh);
+  if(scene){
+   scene->last=-1e14;
+   if(!(activePoint==weather.place)){
+    scene->field={};scene->needLamp=false;scene->level=-1;
+    scene->pane.drops.clear();
+    std::fill(scene->pane.dew.begin(),scene->pane.dew.end(),0);
+   }
+  }
+  activePoint=weather.place;
+  auto config=weather;
+  if(offline)config.live=0;
+  station.set(config,refresh);
  }
  meteo::Sample current(){
   if(trial)return meteo::trial(trial);
+  if(previewDate||offline)return {};
   auto data=station.get().sample;
   return weather.live&&data.fresh(time(nullptr))?data:meteo::Sample{};
  }
@@ -96,12 +128,18 @@ struct App{
  long long tick=-1;
  Stats stats;
  std::unique_ptr<light::Atmosphere> scene;
- int bearing=180,lamps=0,previewDate=0;
+ int bearing=defaults::bearing,lamps=0,previewDate=0;
  double previewStart=0,fixedHour=-1;
  double instant(double t)const{
   if(!previewDate)return double(std::time(nullptr));
   double h=fixedHour>=0?fixedHour:sun::cycle(4+(t-previewStart)*.2,24.);
-  return double(dateSerial(previewDate))*86400.-28800.+3600.*h;
+  return double(dateSerial(previewDate))*86400.-sun::zoneSeconds+3600.*h;
+ }
+ void restoreLive(){
+  trial=0;
+  if(!offline)weather.live=1;
+  switchScene(0);
+  synchronize(true);
  }
  void switchScene(int date,double hour=-1){
   previewStart=paused?stopTime:now();previewDate=date;fixedHour=hour;
@@ -125,7 +163,9 @@ struct App{
   CreateDirectoryW(directory.c_str(),nullptr);
   config=directory+L"\\settings.ini";
   wstring use=GetFileAttributesW(config.c_str())==INVALID_FILE_ATTRIBUTES?previous:config;
-  bearing=std::clamp(int(GetPrivateProfileIntW(L"solar",L"bearing",180,use.c_str())),0,359);
+  profileId=int(GetPrivateProfileIntW(L"solar",L"profile",0,use.c_str()));
+  horizon=std::clamp(int(GetPrivateProfileIntW(L"solar",L"horizon",0,use.c_str())),0,89);
+  bearing=std::clamp(int(GetPrivateProfileIntW(L"solar",L"bearing",defaults::bearing,use.c_str())),0,359);
   lamps=std::clamp(int(GetPrivateProfileIntW(L"solar",L"lamps",0,use.c_str())),0,2);
   auto get=[&](const wchar_t* key,int def){return int(GetPrivateProfileIntW(L"board",key,def,use.c_str()));};
   opt.target=get(L"date",0);if(dateSerial(opt.target)<0)opt.target=0;
@@ -133,17 +173,17 @@ struct App{
   opt.dy=std::clamp(get(L"y",0),-6,6);opt.visible=get(L"visible",1)!=0;
   auto ui=[&](const wchar_t*k,int d,int lo=0,int hi=1){return std::clamp(int(GetPrivateProfileIntW(L"wind",k,d,use.c_str())),lo,hi);};
   pref={ui(L"theme",0,0,2),ui(L"motion",1),ui(L"rate",30,15,30),ui(L"glass",1),ui(L"fade",1),ui(L"contrast",0),ui(L"examTime",-1,-1,1439),ui(L"startFull",0)};
-  weather={{ui(L"lat",3123995,-8900000,8900000),ui(L"lon",12150094,-18000000,18000000)},ui(L"weather",1),ui(L"drops",1),ui(L"flash",0),ui(L"power",100,0,200),ui(L"open",1)};
-  if(offline)weather.live=0;
-  synchronize();
-  if(!directory.empty())station.start(directory,weather);
+  weather={{ui(L"lat",defaults::latitude,-8900000,8900000),ui(L"lon",defaults::longitude,-18000000,18000000)},ui(L"weather",1),ui(L"drops",1),ui(L"flash",0),ui(L"power",100,0,200),ui(L"open",1)};
   if(pref.rate!=15&&pref.rate!=24)pref.rate=30;
+  loadLocalProfile();
+  synchronize();
+  if(!directory.empty()&&!offline)station.start(directory,weather);
  }
  bool save(Options o){
   if(config.empty())return false;
   auto tmp=config+L".tmp";FILE* f=_wfopen(tmp.c_str(),L"wb");if(!f)return false;
   int n=fprintf(f,"[board]\r\ndate=%d\r\nscale=%d\r\nx=%d\r\ny=%d\r\nvisible=%d\r\n",o.target,o.scale,o.dx,o.dy,o.visible);
-  int env=fprintf(f,"[solar]\r\nbearing=%d\r\nlamps=%d\r\n",bearing,lamps);
+  int env=fprintf(f,"[solar]\r\nbearing=%d\r\nlamps=%d\r\nhorizon=%d\r\nprofile=%d\r\n",bearing,lamps,horizon,profileId);
   int extra=fprintf(f,"[wind]\r\ntheme=%d\r\nmotion=%d\r\nrate=%d\r\nglass=%d\r\nfade=%d\r\ncontrast=%d\r\nexamTime=%d\r\nstartFull=%d\r\n",pref.theme,pref.motion,pref.rate,pref.glass,pref.fade,pref.contrast,pref.examTime,pref.startFull);
   int climate=fprintf(f,"lat=%d\r\nlon=%d\r\nweather=%d\r\ndrops=%d\r\nflash=%d\r\npower=%d\r\nopen=%d\r\n",weather.place.lat,weather.place.lon,weather.live,weather.drops,weather.flash,weather.power,weather.open);
   if(fclose(f)||climate<=0||n<=0||env<=0||extra<=0)return false;
@@ -155,17 +195,22 @@ struct App{
   s+=previewDate?L"   ·   昼夜试映   ":L"   ·   上海实时   ";
   s+=L"T 光照    W 天气    F7 天文";
   if(!opt.visible)s+=L"   ·   净板";
-  else if(!opt.target)s+=L"   ·   演示 128 天，按 S 设置考试日期";
+  else if(!opt.target)s+=L"   ·   按 S 设置考试日期";
   else s+=L"   ·   上海时间   "+std::to_wstring(shown)+L" 天";
   s+=L"      F11 全屏    D 桌面";
   if(paused)s+=L"   |   暂停";
   if(stats.active)s+=L"   |   性能采样中";
   SetWindowTextW(win,s.c_str());
  }
+ Options boardOptions()const{
+  auto board=opt;
+  if(!board.target)board.visible=0;
+  return board;
+ }
  void calendar(bool force=false){
-  int n=days(opt.target,std::time(nullptr));if(n<0)n=128;
+  int n=days(opt.target,std::time(nullptr));if(n<0)n=0;
   if(n!=shown||force){
-   revision++;old=std::move(ink);ink.build(*film,n,opt);transition=shown<0||!pref.fade||!pref.motion||force?-5:now();shown=n;dirty=true;caption();
+   revision++;old=std::move(ink);ink.build(*film,n,boardOptions());transition=shown<0||!pref.fade||!pref.motion||force?-5:now();shown=n;dirty=true;caption();
   }
  }
  void bounds(){
@@ -199,6 +244,7 @@ struct App{
   scene->water=weather.drops&&desk.effects;
   scene->pane.particles=desk.effects;
   float dt=paused?0.f:float(std::clamp(t-lastDraw,0.,.10));
+  scene->horizon=horizon;
   auto sky=scene->frame(*film,picture,utc,bearing,lamps,current(),dt,trial?1.65f:22.f);
   float opacity=std::min(1.f,.79f+.21f*sky.light+.11f*sky.lamp);
   float a=std::clamp(float((t-transition)/.8),0.f,1.f);
@@ -216,7 +262,7 @@ struct App{
    int quality=desk.quiet||desk.onBattery?1:desk.quality;
    finish.configure(*film,light::Finish::level(dw,dh,quality));
    bool redraw=dirty||desk.dirty||finish.refresh;
-   finish.compose(*film,*scene,sky,picture,shown,opt,revision,a,opacity);
+   finish.compose(*film,*scene,sky,picture,shown,boardOptions(),revision,a,opacity);
    auto& target=desk.child?desk.canvas:display;
    auto data=(const uint32_t*)finish.canvas.data();
    if(!redraw&&!target.rc&&finish.width==dw&&finish.height==dh)
@@ -281,6 +327,7 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM a,LPARAM b){
   if(a==WTS_SESSION_LOCK||a==WTS_SESSION_UNLOCK)d.locked=a==WTS_SESSION_LOCK;
   if(a==WTS_CONSOLE_DISCONNECT||a==WTS_REMOTE_DISCONNECT)d.disconnected=true;
   if(a==WTS_CONSOLE_CONNECT||a==WTS_REMOTE_CONNECT)d.disconnected=false;
+  if(!d.suspended()){app.synchronize(true);app.lastCalendar=-2;}
   d.next=0;app.dirty=true;return 0;
  case WM_SIZE:app.w=LOWORD(b);app.h=HIWORD(b);app.dirty=true;return 0;
  case WM_DPICHANGED:{

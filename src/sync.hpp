@@ -10,7 +10,7 @@ struct Internet{
  ~Internet(){if(h)WinHttpCloseHandle(h);}
 };
 inline std::string fetch(Point p){
- Internet client{WinHttpOpen(L"JunePromise/0.6 (personal desktop)",WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,nullptr,nullptr,0)};
+ Internet client{WinHttpOpen(L"JunePromise/0.6.1 (personal desktop)",WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,nullptr,nullptr,0)};
  if(!client.h)return {};
  WinHttpSetTimeouts(client.h,3500,4000,4000,5000);
  Internet server{WinHttpConnect(client.h,L"api.open-meteo.com",443,0)};
@@ -92,12 +92,15 @@ struct Station{
     }
    }
    hold.lock();
-   if(config.place==point){
-    if(good)report={data,2,false};
-    else{report.state=3;report.cached=report.sample.valid!=0;}
+   if(!(config.place==point)||!config.live){
+    next=steady_clock::now()+seconds(20);retry=30;
+    continue;
    }
+   int interval=good?pollSeconds(report.sample,data):retry;
+   if(good)report={data,2,false};
+   else{report.state=3;report.cached=report.sample.valid!=0;}
    limit=steady_clock::now()+seconds(20);
-   next=steady_clock::now()+seconds(good?600:retry);
+   next=steady_clock::now()+seconds(interval);
    retry=good?30:std::min(600,retry*2);
   }
  }

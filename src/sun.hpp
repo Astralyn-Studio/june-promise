@@ -1,10 +1,13 @@
 #pragma once
 #include <cmath>
 #include <algorithm>
+#include "location.hpp"
 // NOAA GML solar calculator equations (Meeus). UTC seconds; geometric altitude.
 // Shanghai, level horizon, standard upper limb+refraction event altitude -0.833°.
 namespace sun {
-constexpr double rad=0.017453292519943295,zone=8; inline double lat=31.23995,lon=121.50094;
+constexpr double rad=0.017453292519943295,zone=defaults::utcOffsetHours;
+constexpr double zoneSeconds=zone*3600;
+inline double lat=defaults::latitude/1e5,lon=defaults::longitude/1e5;
 inline double cycle(double x,double range){return x-range*std::floor(x/range);}
 struct State {double dec,eot,ha,alt,az;};
 inline State position(double utc){
@@ -24,7 +27,7 @@ inline State position(double utc){
  double az=cycle(180+atan2(sin(H),cos(H)*sin(p)-tan(dec)*cos(p))/rad,360);
  return {dec/rad,eot,ha,alt/rad,az};
 }
-inline double midnight(double utc){return floor((utc+28800.)/86400.)*86400.-28800.;}
+inline double midnight(double utc){return floor((utc+zoneSeconds)/86400.)*86400.-zoneSeconds;}
 struct Day {
  double begin,transit,rise,set,dawn,dusk,nauticalAM,nauticalPM,astroAM,astroPM,maximum;
  double length()const{return set-rise;}
@@ -46,7 +49,11 @@ struct Day {
   astroAM=crossing(-18,false);astroPM=crossing(-18,true);
  }
 };
+inline double windowAngle(const State& s,double bearing){
+ return std::remainder(s.az-bearing,360.);
+}
 inline double incidence(const State& s,double bearing){
- return s.alt<=0?0:std::max(0.,cos(s.alt*rad)*cos((s.az-bearing)*rad));
+ const double angle=windowAngle(s,bearing);
+ return s.alt<=0||std::abs(angle)>=90?0:cos(s.alt*rad)*cos(angle*rad);
 }
 }
