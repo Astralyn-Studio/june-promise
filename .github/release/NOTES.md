@@ -1,21 +1,23 @@
-## 渲染革新 · Windows x64 预发布
+## 稳驻桌面 · Windows x64 预发布修复版
 
-下载 **JunePromise-P5-x64.zip**，用 PowerShell 执行 `Get-FileHash .\JunePromise-P5-x64.zip -Algorithm SHA256` 与 SHA256SUMS.txt 对照。完整解压后运行 JunePromise.exe。美术、字体与解码器已内嵌，支持离线启动，保留原版目录便于回退。
+针对 v0.6.3-preview 在部分 Windows 10 电脑上预览正常、设为壁纸后数秒退回窗口的问题。原设备还需复测。目前没有证据把故障归结为单一原因。
 
-### 渲染与功耗
+### 如何更新
 
-- 新增 OpenGL 分层合成。直射光、树影、材质细节、窗纱形变与粉笔字由着色器处理。CPU 仍负责天文、气象、几何与局部玻璃效果。修正全屏启动第一帧上沿缺失。
-- GDI 兼容路径复用光场、减少全画面复制，保留原有投影和雨雪。自动模式识别软件设备时选 GDI。按 **D** 查看实际后端，选择自动、OpenGL 或 GDI，调整合成档、30/20/15 FPS 或低动效。支持屏幕关闭时暂停和恢复。
-- 4K 为 3840×2160 分层合成，原画与光场为 1672×941。晴天动态投影仍会掉帧。教室建议先试 1080p，再按设备负载选择。
+退出旧版并保留原目录。下载 **JunePromise-P5-x64.zip** 和 **SHA256SUMS.txt**，在 PowerShell 运行 `Get-FileHash .\JunePromise-P5-x64.zip -Algorithm SHA256` 核对摘要。完整解压到新目录，双击 JunePromise.exe，按 **D → 设为桌面壁纸**。无需管理员权限，不必关闭安全防护。沿用已有个人设置。未设置考试日期仍保持净板。
 
-### 运行与验收
+### 修复内容
 
-**S** 设置已确认的考试日期，未设置时保持净板。**T** 调整光照、窗向与时刻，**W** 查看 Open-Meteo 网格估算和模拟天气，**R** 恢复实时。断网时保留本地天文与倒计时。**D** 或托盘切换壁纸，找不到桌面宿主时退回普通窗口。**F11** 切换全屏，**Q** 或托盘退出。
+- 区分具有所有者的顶层 WorkerW 与子窗口，遍历多个候选，核对 Explorer 进程、图标层次序与屏幕覆盖。改进分层桌面、显示缩放与 Explorer 恢复处理。
+- 托盘失败独立重试，保留最小化任务栏入口。再次双击同一 EXE 可返回预览，按 Q 退出。登录启动默认关闭。
+- 自动选择壁纸兼容路径，按 D 可勾选 **壁纸强制 GDI**。保留原有教室、天文、天气、光照、窗向和倒计时。
 
-发现黑屏或卡顿时先退出，运行 Fullscreen-GDI.cmd。退出所有实例后可用 Graphics-Check.cmd 本机诊断。未签名。回退请使用独立目录中的 [v0.6.2-preview](https://github.com/Astralyn-Studio/june-promise/releases/tag/v0.6.2-preview)。
+### 如果仍然回退
 
-### 测试范围
+请记录标题栏 D 编号。按 **D → 导出桌面诊断（本机）** 或运行 **Diagnostics.cmd**，将记事本中的结果另存为 TXT。仅需反馈诊断结果、系统构建号及屏幕布局，请勿发送设置文件。若有管理策略限制，请联系设备管理员。
 
-已执行 735,840 组太阳采样、9 种天气回归、三档分辨率画面对照、100 次后端和画质切换及失败回退测试。Wine 10、Mesa llvmpipe 为软件环境。未验证物理 GPU、Windows 10/11 图标层、Explorer 重启、睡眠、多屏与 24 小时连续运行。请先按 WINDOWS.md 在获准设备验收。
+[真机验收及错误码](https://github.com/Astralyn-Studio/june-promise/blob/v0.6.3.1-hotfix/p5/WINDOWS.md) · [修复记录](https://github.com/Astralyn-Studio/june-promise/blob/fix/windows-desktop-compatibility/p531/REPORT.md) · [前一版本](https://github.com/Astralyn-Studio/june-promise/releases/tag/v0.6.3-preview)
 
-[画面对照与技术报告](https://github.com/Astralyn-Studio/june-promise/blob/dev/p5-render-performance/p53/REPORT.md)
+### 验证边界
+
+已在 Wine 和模拟 Win32 窗口中检查挂载、恢复、输入透明和诊断导出。晴天和大雨两组固定条件的 GDI 帧与旧版一致。模拟环境无法替代 Windows 10/11 真实 Explorer。原电脑的壁纸可见性、图标、任务栏、右键、课件焦点、多屏、睡眠及长期稳定性待验收。
