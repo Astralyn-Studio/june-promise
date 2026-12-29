@@ -1,6 +1,6 @@
 # 六月之约 · 极致画境 v0.6.4-preview
 
-[4K 原尺寸局部](p54/evidence/details.jpg) · [同机位全景](p54/evidence/before-after.jpg) · [开发与测试](p54/REPORT.md) · [分层素材](p54/ASSETS.md) · [Windows 验收](p5/WINDOWS.md)
+[九种天气](p54/evidence/weather.jpg) · [八时段](p54/evidence/day.jpg) · [4K 原尺寸局部](p54/evidence/details.jpg) · [同机位全景](p54/evidence/before-after.jpg) · [开发与测试](p54/REPORT.md) · [分层素材](p54/ASSETS.md) · [Windows 验收](p5/WINDOWS.md)
 
 基于 v0.6.3.2-hotfix，局部重绘文具、花簇、桌面、板面和窗纱，调整云层、雨雾远景、玻璃与室内材质。保留天文、天气恢复与桌面兼容功能。整幅原画尚未完全重绘，原教室电脑仍待验收。
 

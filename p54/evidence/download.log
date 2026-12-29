@@ -1,0 +1,24 @@
+{
+  "tag_name": "v0.6.4-preview",
+  "target_commitish": "042e44edaf80fe04912a9e1175ebaacf29aff6dd",
+  "prerelease": true,
+  "html_url": "https://github.com/Astralyn-Studio/june-promise/releases/tag/v0.6.4-preview",
+  "assets": [
+    {
+      "name": "JunePromise-P5-x64.zip",
+      "size": 22256317,
+      "browser_download_url": "https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.4-preview/JunePromise-P5-x64.zip",
+      "digest": "sha256:d47258879bd18ed3fa11d5f00c41f3e55e160e38c2516f399cff4babdb0221a6"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 89,
+      "browser_download_url": "https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.4-preview/SHA256SUMS.txt",
+      "digest": "sha256:a3969b554d5b6298311d09e61e35f8879672f196b2023c428a2ef234950129ea"
+    }
+  ]
+}
+2eea33b369fafa28a57475192b14ddcaf196e828	refs/heads/dev/p5-visual-remaster
+042e44edaf80fe04912a9e1175ebaacf29aff6dd	refs/tags/v0.6.4-preview
+JunePromise-P5-x64.zip: OK
+No errors detected in compressed data of JunePromise-P5-x64.zip.

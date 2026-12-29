@@ -1,0 +1,3 @@
+mirror	Verify public preview and add missing Gitee attachments	2026-12-29T14:28:19.6784206Z ##[warning]Gitee 只读检查。写入需在仓库 Actions Secrets 设置 GITEE_TOKEN 并运行镜像任务。
+mirror	Verify public preview and add missing Gitee attachments	2026-12-29T14:28:23.8471143Z GitHub v0.6.4-preview / 042e44edaf80fe04912a9e1175ebaacf29aff6dd / d47258879bd18ed3fa11d5f00c41f3e55e160e38c2516f399cff4babdb0221a6
+mirror	Verify public preview and add missing Gitee attachments	2026-12-29T14:28:24.8407725Z Gitee v0.6.4-preview 缺少预发行及两个附件

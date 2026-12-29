@@ -51,3 +51,38 @@ Wine 句柄计数为 0、私有内存为 −1，视为不可测。CPU 以单核 
 - [Win32 测试夹具](evidence/weather.log) 用模拟请求失败、成功及缓存文件，测试地点切换、过期、日期试映、自动、Esc、R。GDI 和 llvmpipe 各测普通窗口和模拟宿主，九种模拟返回干燥网格约四秒，各组 27 次快速切换。未对实时降水做现场比对。
 - [模拟宿主](evidence/desktop.log) 测试错误层级、托盘失败、负坐标、重新挂载和后端回退。Wine 不能代表 Windows 客户机，仍需复测图标、DPI、多屏、全屏覆盖、睡眠、Explorer 和原设备权限环境。
 - 复现截图时，在隔离环境配置公开点、330° 和自动灯，EXE 放入 old 与 new，创建相邻 art 和 perf 目录。在 3840×2160 的 Xvfb 中分别运行 bash capture.sh old bench、bash capture.sh old，新版将 old 换成 new。用 python3 p54/gallery.py 采集目录 生成对照图。运行 bash p54/video.sh 可由同一 Atmosphere 和 Finish 逐帧输出。前 20 秒固定 17 时 30 分，仅模拟天气响应压缩 30 倍，帘布和雨滴按帧步进。随后 8 秒从 17 时 30 分试映至 20 时，末尾保持 2 秒。录制帧率不代表运行帧率。
+
+## 最终画面复核
+
+[九种天气](evidence/weather.jpg) · [夏至八时段](evidence/day.jpg) · [冬夏对照](evidence/season.jpg) · [灯光与深夜](evidence/night.jpg) · [后端差值](evidence/backends.csv)
+
+49 张原始快照由旧版 GDI 22 张，新版 GDI 22 张和新版分层 OpenGL 5 张组成。在 1080p 和 4K 比较 17 时 30 分晴天与大雨，1080p 加测 20 时晴天。按 RGB 三通道逐像素计算，五组平均绝对差为 0.175 到 0.228，最大差 3，忽略未使用的 alpha。之前在矩形下沿出现的约 29 级差异已经消失。玻璃反射、纱帘边和粉笔轮廓仍受采样限制。缩略图中小雨与阴天主要靠窗外细雨、水珠和远景能见度区分，未进行人群盲测。
+
+[两段视频](evidence/video.log) 均由程序渲染，高清版 1080p 30 FPS，手机竖屏 720p 24 FPS，各 30 秒。竖屏上部裁切窗边，下部显示全景。渲染器按 30 Hz 离线合成，记录见 [场景参数](evidence/sequence.csv)。手机对照页由 python3 p54/viewer.py 加采集目录生成，含 24 组压缩对照，已检查脚本数据和滑块逻辑，未在 Android 真机测试。
+## 同一时段交替复测
+
+短样本存在较大波动，另在同一 Wine 会话按旧、新、新、旧顺序先测 4K 再测 1080p，每次记录 14 秒。公开参考点、330°、6 月 21 日 17 时 30 分、模拟晴、GDI、自动画质。下表每行两次，平均 FPS 按总帧数除以总时长计算，尾延迟分别列出。数据见 [成对记录](evidence/pairs.csv)。
+
+| 分辨率 | 版本 | 两次 FPS | 平均 FPS | P95 ms | P99 ms | 单核 CPU % | 工作集峰值 MiB |
+|---|---|---|---|---|---|---|---|
+| 1920×1080 | 旧 | 29.64 / 29.67 | 29.66 | 57.83 / 56.14 | 71.41 / 73.65 | 71.86 / 69.39 | 208.45 / 208.44 |
+| 1920×1080 | 新 | 29.87 / 29.84 | 29.85 | 54.73 / 56.14 | 65.77 / 63.32 | 71.94 / 76.95 | 209.46 / 209.48 |
+| 3840×2160 | 旧 | 29.08 / 29.20 | 29.14 | 60.88 / 60.92 | 79.15 / 67.02 | 108.76 / 110.22 | 290.77 / 290.74 |
+| 3840×2160 | 新 | 26.75 / 26.29 | 26.52 | 75.07 / 75.72 | 125.66 / 117.52 | 118.34 / 122.90 | 291.82 / 291.80 |
+
+1080p 兼容档模拟晴天另测 25.012 秒，平均 29.186 FPS，P95 61.623 ms，P99 88.076 ms，CPU 74.24% 单核，工作集峰值 209.57 MiB。
+
+1080p 兼容档模拟大雨另测 25.033 秒，平均 29.841 FPS，P95 38.932 ms，P99 51.502 ms，CPU 46.58% 单核，工作集峰值 197.77 MiB。
+
+
+同环境正反顺序复测中，4K 晴天平均帧率比旧版低约 9%，单核口径 CPU 增加约 11 个百分点，1080p 保持接近 30 FPS。初次 8 秒的 4K 晴天录得 23.04 FPS，不能用复测结果掩盖长帧。10 秒 1080p 节能大雨录得 14.72 FPS，单核约 35.5%，当时有采集程序并行，单列供参考。另执行 [12 次分辨率和后端切换](evidence/switches.csv)，列依次为剩余次数、请求后端、GL 上下文存在、合成宽度、配置耗时毫秒、帧耗时毫秒、句柄数和工作集字节。切换时有短时停顿。时间不足以排除长时间资源增长。
+
+建议在课堂先使用 1080p 兼容档，低动效与节能适合长期展示。4K 晴天仍需针对真实显卡和 GDI 的局部更新分别优化。
+
+## 发行回读
+
+[GitHub 预发布](https://github.com/Astralyn-Studio/june-promise/releases/tag/v0.6.4-preview) 指向 042e44e，配置提交 2eea33b。[自动构建](https://github.com/Astralyn-Studio/june-promise/actions/runs/52540832645) 按预期哈希重建 EXE，Windows Server 2022 通过模拟桌面、天气恢复、GDI 离线启动和两种回退。详见 [输出节选](evidence/runner.log)。
+
+重新下载 [公开包](https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.4-preview/JunePromise-P5-x64.zip) 及 [校验文件](https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.4-preview/SHA256SUMS.txt)。公开包 22,256,317 字节，SHA-256 为 d47258879bd18ed3fa11d5f00c41f3e55e160e38c2516f399cff4babdb0221a6。平台摘要、内部哈希、中文文件名、CRC、配置排除及 19 个文件内容均已核验。ZIP 权限元数据随打包环境不同，校验使用服务器返回的 ZIP，见 [回读](evidence/download.log)。
+
+Gitee [镜像作业](https://github.com/Astralyn-Studio/june-promise/actions/runs/52540832645/job/162559848625) 回读时 [源码与标签同步](evidence/gitee-ref.txt)，缺少 GITEE_TOKEN，处于只读模式，未创建 v0.6.4-preview 或上传附件。作业成功不等价于发行成功。详见 [原始警告](evidence/gitee-action.log) 与 [设置及重试](../.github/release/README.md)。不向国内镜像提供单独构建的 ZIP。

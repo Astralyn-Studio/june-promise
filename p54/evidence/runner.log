@@ -1,0 +1,19 @@
+smoke	Set up job	2026-12-29T14:27:03.8411428Z Microsoft Windows Server 2022
+smoke	Exercise synthetic Win32 desktop hierarchies (not Explorer)	2026-12-29T14:27:07.8940927Z PASS no shell, missing DefView, bounded 052c variants
+smoke	Exercise synthetic Win32 desktop hierarchies (not Explorer)	2026-12-29T14:27:08.2855830Z PASS owned WorkerW, small/hidden candidates, no list control, tray recovery, input transparency
+smoke	Exercise synthetic Win32 desktop hierarchies (not Explorer)	2026-12-29T14:27:08.2861562Z PASS wrong z-order rejected, 2px limit, negative coordinates, clean detach
+smoke	Exercise synthetic Win32 desktop hierarchies (not Explorer)	2026-12-29T14:27:08.2918235Z PASS lower Progman fallback
+smoke	Exercise synthetic Win32 desktop hierarchies (not Explorer)	2026-12-29T14:27:08.3058350Z PASS raised hierarchy, forced GDI, destruction invalidates canvas
+smoke	Exercise synthetic Win32 desktop hierarchies (not Explorer)	2026-12-29T14:27:08.3615928Z PASS replacement shell, 15 remounts and GDI compatibility
+smoke	Exercise synthetic Win32 desktop hierarchies (not Explorer)	2026-12-29T14:27:08.4088346Z PASS forced init fallback and GL request, actual GDI
+smoke	Exercise synthetic Win32 desktop hierarchies (not Explorer)	2026-12-29T14:27:08.6251794Z PASS separate process synthetic host, PID mismatch rejected, clean return
+smoke	Check weather restoration on Win32 windows and a synthetic WorkerW	2026-12-29T14:27:09.3733325Z PASS HTTP failure, fresh cache, site change under 20s throttle, expired cache excluded
+smoke	Check weather restoration on Win32 windows and a synthetic WorkerW	2026-12-29T14:27:29.1478717Z PASS transport restored, parsed response and byte-exact disk cache
+smoke	Check weather restoration on Win32 windows and a synthetic WorkerW	2026-12-29T14:27:30.0063018Z PASS date, Auto, Esc, offline R, disabled sync, explicit Restore
+smoke	Check weather restoration on Win32 windows and a synthetic WorkerW	2026-12-29T14:27:32.1166913Z PASS window GDI 9 trials to dry grid at 4s, 27 rapid switches, pause
+smoke	Check weather restoration on Win32 windows and a synthetic WorkerW	2026-12-29T14:27:34.2415918Z PASS synthetic-WorkerW GDI 9 trials to dry grid at 4s, 27 rapid switches, pause
+smoke	Boot the packaged executable offline on Windows Server	2026-12-29T14:27:34.9097694Z SHA256          5F89AD46E3DB6ECF2F59F20E790B54439A5B49C62B61E15A9E5219429FDFCB3C       D:\a\june-promise\june-promise\…
+smoke	Boot the packaged executable offline on Windows Server	2026-12-29T14:27:34.9219374Z Caption     : Microsoft Windows Server 2022 Datacenter
+smoke	Boot the packaged executable offline on Windows Server	2026-12-29T14:27:36.1694378Z --gdi GDI | adapter= | 800x450 | 1920
+smoke	Boot the packaged executable offline on Windows Server	2026-12-29T14:27:37.3153108Z --test-init GDI | adapter= | 800x450 | 1920
+smoke	Boot the packaged executable offline on Windows Server	2026-12-29T14:27:38.5045984Z --test-fallback GDI | adapter= | 800x450 | 1920

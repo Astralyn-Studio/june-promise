@@ -1,3 +1,9 @@
+# 极致画境 v0.6.4-preview
+
+已通过 GitHub Actions 预发布，目标 042e44e，配置 2eea33b。已下载并验证公开包。Gitee 源码及标签同步，发行附件待授权。
+
+[开发报告](p54/REPORT.md) · [恢复工程](p54/RECOVERY.md) · [真机验收](p5/WINDOWS.md)
+
 # P5.4c · 极致画境
 
 v0.6.4-preview 构建检查点。新增 1080p 兼容档与相应回归，保留双后端。Wine 10 下已验证模拟桌面和天气恢复。详见 p54/REPORT.md。
