@@ -1,3 +1,15 @@
+# 六月之约 · 极致画境 v0.6.4-preview
+
+[4K 原尺寸局部](p54/evidence/details.jpg) · [同机位全景](p54/evidence/before-after.jpg) · [开发与测试](p54/REPORT.md) · [分层素材](p54/ASSETS.md) · [Windows 验收](p5/WINDOWS.md)
+
+基于 v0.6.3.2-hotfix，局部重绘文具、花簇、桌面、板面和窗纱，调整云层、雨雾远景、玻璃与室内材质。保留天文、天气恢复与桌面兼容功能。整幅原画尚未完全重绘，原教室电脑仍待验收。
+
+[预发布页面](https://github.com/Astralyn-Studio/june-promise/releases/tag/v0.6.4-preview) · [Windows x64 ZIP](https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.4-preview/JunePromise-P5-x64.zip) · [SHA-256](https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.4-preview/SHA256SUMS.txt)
+
+完整解压到新目录，双击 JunePromise.exe。T 设置光影，W 天气，S 考试日期，R 恢复实况，D 选择画质或动态壁纸。低配置先试 1080p 兼容，长时间运行可启用低动效与节能。
+
+## 历史版本
+
 # 六月之约 · 光候归真 v0.6.3.2-hotfix
 
 [深夜窗景对比](p532/evidence/night.jpg) · [六时段对照](p532/evidence/six.jpg) · [蓝调与深夜](p532/evidence/twilight.jpg)

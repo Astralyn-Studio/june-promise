@@ -1,0 +1,7 @@
+PASS HTTP failure, fresh cache, site change under 20s throttle, expired cache excluded
+PASS transport restored, parsed response and byte-exact disk cache
+PASS date, Auto, Esc, offline R, disabled sync, explicit Restore
+PASS window GDI 9 trials to dry grid at 4s, 27 rapid switches, pause
+PASS synthetic-WorkerW GDI 9 trials to dry grid at 4s, 27 rapid switches, pause
+PASS window GL layers llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 9 trials to dry grid at 4s, 27 rapid switches, pause
+PASS synthetic-WorkerW GL layers llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1 9 trials to dry grid at 4s, 27 rapid switches, pause

@@ -181,5 +181,15 @@ int main(){
  for(float d:pane.dew)assert(d==0);
  std::cout<<"Resolution crossfade, blank board, dirty rectangles, wet-glass clipping, lamp fade and clearing passed\n";
  std::cout<<"Quality switching, wet pane, reference coordinates, 330-degree projection and incidence boundaries passed\n";
+ for(int i=1;i<=4;i++)assert(light::Finish::level(3840,2160,i)==(i==4?0:i-1));
+ assert(light::Finish::level(2560,1440,0)==1);
+ stage.pane.economy=true;
+ for(int id=1;id<=9;id++){
+  stage.frame(f,out,evening,330,0,trial(id),.1f,22,id,2);
+  for(int k=0;k<40;k++)stage.frame(f,out,evening,330,0,observed,.1f,22,Grid,.1f);
+  assert(stage.pane.drops.empty()&&stage.pane.fadingDrops.empty()&&!stage.pane.residue);
+  assert(!stage.field.transition()&&!stage.field.cover&&!stage.field.wet);
+ }
+ std::cout<<"Compatibility quality selection and 9 simulated returns to the dry grid passed\n";
  std::cout<<checks<<" solar samples, 9 scenes, precipitation, stale data, smoothing, wetness, location and date checks passed.\n";
 }

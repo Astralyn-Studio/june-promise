@@ -16,6 +16,7 @@ struct Finish {
  float previousFade=-1;
  int generation=-1;
  static int level(int w,int h,int setting){
+  if(setting==4)return 0;
   if(setting)return setting-1;
   auto v=fit(w,h);
   return v.w>2560?2:v.w>1920?1:0;

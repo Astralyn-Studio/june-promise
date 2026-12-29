@@ -2,7 +2,7 @@ name: Publish Windows x64 preview
 
 on:
   push:
-    branches: [dev/p5-light-and-weather, dev/p5-render-performance, fix/windows-desktop-compatibility]
+    branches: [dev/p5-light-and-weather, dev/p5-render-performance, fix/windows-desktop-compatibility, dev/p5-visual-remaster]
     paths:
       - .github/release/preview.env
       - .github/release/NOTES.md
@@ -54,7 +54,7 @@ jobs:
             cd release-source
             npm install --no-save --no-package-lock sharp@0.35.5
             bash build.sh
-            bash pudong/check.sh
+            bash pudong/check.sh --reuse-asset
             bash p531/build-test.sh
             bash p532/test.sh
             cp pudong/evidence/current.json build/
@@ -159,7 +159,7 @@ jobs:
     needs: publish
     if: >-
       always() && !cancelled() && github.repository == 'Astralyn-Studio/june-promise' &&
-      (github.ref_name == 'dev/p5-render-performance' || github.ref_name == 'fix/windows-desktop-compatibility') &&
+      (github.ref_name == 'dev/p5-render-performance' || github.ref_name == 'fix/windows-desktop-compatibility' || github.ref_name == 'dev/p5-visual-remaster') &&
       (needs.publish.result == 'success' ||
        (needs.publish.result == 'skipped' && contains(github.event.head_commit.message, '[mirror]')))
     runs-on: ubuntu-24.04
@@ -170,8 +170,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify public previews and backfill missing Gitee attachments
+      - name: Verify public preview and add missing Gitee attachments
         env:
           GH_TOKEN: ${{ github.token }}
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
-        run: python3 .github/release/mirror.py --publish
+        run: python3 .github/release/mirror.py --publish --current-only

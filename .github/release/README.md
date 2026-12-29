@@ -16,3 +16,9 @@ P5.2 起使用 Python 3 的 package.py 创建平铺便携 ZIP，检查非 ASCII 
 ### 草稿创建被拒绝时
 
 在运行日志确认失败位于创建草稿，检查该运行的写权限、新标签和草稿状态。v0.6.2-preview 在本次工作流修改后出现过这种情况。维护者可用有权限的 GitHub CLI 在核实标签指向 TARGET 后，以相同标签、目标、标题与 NOTES.md 创建空的预发布草稿。使用 `--verify-tag --draft --prerelease --latest=false`。随后仅重跑原运行失败的发布任务。脚本按既有草稿补附件并验证。切勿移动已有标签、删除已公开版本或在校验不一致时覆盖附件。下一版建议在发版前独立提交工作流修改，使发行目标已经包含相同工作流。
+
+## dev/p5-visual-remaster
+
+发行目标先包含工作流本身，另一个带 [preview] 的提交才更新发行参数。工作流使用 build.sh 生成的同一份 JP50 数据运行回归，预期 EXE 的 SHA-256 不符就停止。镜像任务 --current-only 只补当版；历史发行仍可用原脚本按需单独检查。仓库镜像负责同步分支和标签。
+
+如果镜像任务显示只读，打开 https://gitee.com/profile/personal_access_tokens 创建有该仓库发行及附件写入权限的令牌。到 https://github.com/Astralyn-Studio/june-promise/settings/secrets/actions/new 将其保存为 GITEE_TOKEN。只在仓库 Secrets 中填入。镜像分支和标签一致后，在原工作流的 mirror 作业选择 Re-run jobs，或修改 .github/release/mirror.request 并用带 [mirror] 的提交单独触发。成功标准是回读说明和两个公开附件且字节一致。

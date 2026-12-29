@@ -38,7 +38,7 @@ void teardownUI();
 struct Preferences {
  int theme=0,motion=1,rate=30,glass=1,fade=1,contrast=0,examTime=-1,startFull=0;
 };
-bool uncapped=false,snapshot=false,failGL=false,testInk=false;
+bool compatibility=false,uncapped=false,snapshot=false,failGL=false,testInk=false;
 int switchCount=0;
 FILE* switchLog=nullptr;
 struct Stats{
@@ -254,6 +254,7 @@ struct App{
   scene->force=(desk.quiet?.002f:.01f)*weather.power;scene->open=weather.open;scene->flash=weather.flash&&desk.effects&&!desk.quiet;
   scene->water=weather.drops&&desk.effects;
   scene->pane.particles=desk.effects;
+  scene->pane.economy=compatibility||desk.quiet||desk.onBattery||desk.quality==4;
   float dt=paused?0.f:float(std::clamp(t-lastDraw,0.,.10));
   scene->horizon=horizon;
   auto& target=desk.child?desk.canvas:display;
@@ -300,7 +301,7 @@ struct App{
      dw=client.right;dh=client.bottom;
     }
    }
-   int quality=desk.quiet||desk.onBattery?1:desk.quality;
+   int quality=scene->pane.economy?4:desk.quality;
    double configStart=now();
    finish.configure(*film,light::Finish::level(dw,dh,quality));
    double configTime=now()-configStart;
@@ -488,6 +489,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
   if(s==L"--gdi")backend=2;
   if(s==L"--gl")backend=1;
   if(s==L"--eco")eco=true;
+  if(s==L"--compat")compatibility=true;
   if(s==L"--test-init"){backend=1;app.display.simulateInitFailure=true;}
   if(s==L"--test-fallback"){backend=1;failGL=true;}
   if(s==L"--snapshot")snapshot=true;

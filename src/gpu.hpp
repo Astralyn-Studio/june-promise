@@ -89,9 +89,21 @@ vec3 writeInk(vec3 c,float a){
 }
 void main(){
  vec2 uv=gl_TexCoord[0].xy, px=uv*size.xy;
+ // The bottom of the rectangular upload overlaps the back row of desks.
+ // Start the room pass one bilinear tap before the first desktop (y=566).
+ // There is no glazing here. Cloth still composites over either receiver.
+ bool inPane=all(lessThan(px,size.zw));
  vec3 c;
- if(all(lessThan(px,size.zw))){
+ if(inPane && uv.y*941.<565.){
   c=texture2D(pane,px/size.zw).rgb*255.;
+ }else{
+  c=texture2D(irradiance,uv).rgb*255.;
+  float change=(texture2D(paper,uv).r*255.-128.)*min(1.,(60.+2.*c.g)/256.);
+  c=clamp(c+sign(change)*floor(abs(change)),0.,255.);
+  vec4 ink=texture2D(chalk,uv);
+  c=writeInk(writeInk(c,ink.r*opacity.x),ink.a*opacity.y);
+ }
+ if(inPane){
   vec2 camera=(px-.5)*vec2(1672.,941.)/size.xy;
   vec3 motion=texture2D(warp,vec2((camera.y+.5)/576.,.5)).rgb;
   float dx=motion.x,dy=motion.y,b=motion.z;
@@ -101,12 +113,6 @@ void main(){
    float a=texture2D(fabric,p/vec2(384.,576.)+.5/vec2(882.,1322.)).r;
    c=mix(c,min(vec3(255.),tint.rgb*(.968+.0018*dx+.049*b)),a*255./256.);
   }
- }else{
-  c=texture2D(irradiance,uv).rgb*255.;
-  float change=(texture2D(paper,uv).r*255.-128.)*min(1.,(60.+2.*c.g)/256.);
-  c=clamp(c+sign(change)*floor(abs(change)),0.,255.);
-  vec4 ink=texture2D(chalk,uv);
-  c=writeInk(writeInk(c,ink.r*opacity.x),ink.a*opacity.y);
  }
  gl_FragColor=vec4(c/255.,1.);
 }

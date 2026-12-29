@@ -96,7 +96,7 @@ struct Desktop {
    RECT bounds{},actual{};
    if(host){GetClientRect(host,&bounds);MapWindowPoints(host,nullptr,(POINT*)&bounds,2);}
    if(child)GetWindowRect(child,&actual);
-   fprintf(f,"%lld v0.6.3.2 %s D%02d win=%lu attempt=%d mode=%s shell=%p pid=%lu front=%p view=%p list=%d back=%p host=%p hostPid=%lu owner=%p child=%p actualParent=%p tray=%d dpi=%u/%u/%u area=%ld,%ld,%ld,%ld hostBounds=%ld,%ld,%ld,%ld actual=%ld,%ld,%ld,%ld render=%s\r\n",
+   fprintf(f,"%lld v0.6.4 %s D%02d win=%lu attempt=%d mode=%s shell=%p pid=%lu front=%p view=%p list=%d back=%p host=%p hostPid=%lu owner=%p child=%p actualParent=%p tray=%d dpi=%u/%u/%u area=%ld,%ld,%ld,%ld hostBounds=%ld,%ld,%ld,%ld actual=%ld,%ld,%ld,%ld render=%s\r\n",
     (long long)time(nullptr),label,code,win,attempts+1,mode(),shell,shellPid,front,icons,
     int(icons&&FindWindowExW(icons,nullptr,L"SysListView32",nullptr)),back,host,pid(host),
     host?GetWindow(host,GW_OWNER):nullptr,child,child?GetParent(child):nullptr,int(tray),
@@ -360,7 +360,7 @@ struct Desktop {
   compatibility=get(L"compatibility",0)!=0;
   backend=std::clamp(get(L"backend",0),0,2);
   cap=std::clamp(get(L"cap",0),0,3);
-  quality=std::clamp(get(L"quality",0),0,3);
+  quality=std::clamp(get(L"quality",0),0,4);
   wchar_t name[64]{};
   GetPrivateProfileStringW(L"desktop",L"device",L"",name,64,file.c_str());
   device=name;

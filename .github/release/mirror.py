@@ -162,7 +162,7 @@ def main():
     tag = next(l[4:] for l in Path('.github/release/preview.env').read_text().splitlines() if l.startswith('TAG='))
     check(re.fullmatch(r'v\d+\.\d+\.\d+(?:-preview(?:\.\d+)?|\.\d+-hotfix)',tag), 'invalid tag')
     # A maintenance release cannot change previous mirror releases.
-    tags = [tag] if tag.endswith('-hotfix') else list(dict.fromkeys([*HISTORY,tag]))
+    tags = [tag] if tag.endswith('-hotfix') or '--current-only' in sys.argv else list(dict.fromkeys([*HISTORY,tag]))
     write = '--publish' in sys.argv and bool(os.getenv('GITEE_TOKEN'))
     if not write:
         log('::warning::Gitee 只读检查。写入需在仓库 Actions Secrets 设置 GITEE_TOKEN 并运行镜像任务。')

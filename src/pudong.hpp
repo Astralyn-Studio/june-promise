@@ -80,7 +80,9 @@ struct Atmosphere:Stage{
   float haze=sat(1-w.vis/5100);
   float cloudWave=.49f*sinf(elapsed*.22f)+.34f*sinf(elapsed*.139f+.35f)
                   +.33f*(2*noise(3+elapsed*.11f,9)-1);
-  float density=sat(w.cloud+cloudWave*1.35f*w.cloud*(1-w.cloud));
+  // Clear skies have no rolling cloud bank. Skip sub-code-value changes
+  // to the whole room and let the moving canopy provide the movement.
+  float density=sat(w.cloud+cloudWave*1.35f*w.cloud*(1-w.cloud)*sm(.08f,.23f,w.cloud));
   float cut=std::max({sm(.08,.94,density),rain,snow,haze});
   float beam=(1-cut)*(1-sm(.80f,.98f,w.cloud))*(1-sm(.1f,1.4f,w.rain));
   float damp=sm(.02f,.87f,w.rain);
