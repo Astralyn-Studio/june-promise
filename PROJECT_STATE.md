@@ -1,3 +1,7 @@
+# P5.5a · 轻盈守候
+
+以 2109f29 恢复，在 Wine 10 重测 042e44e 的发行 EXE。基线及后续验证见 p55/REPORT.md。
+
 # 极致画境 v0.6.4-preview
 
 已通过 GitHub Actions 预发布，目标 042e44e，配置 2eea33b。已下载并验证公开包。Gitee 源码及标签同步，发行附件待授权。
