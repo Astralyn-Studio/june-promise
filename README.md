@@ -1,3 +1,11 @@
+# 六月之约 · 轻盈守候 v0.6.5-preview
+
+[Windows x64 预发布](https://github.com/Astralyn-Studio/june-promise/releases/tag/v0.6.5-preview) · [开发及回归记录](p55/REPORT.md) · [现场快速验收](p5/WINDOWS.md) · [源码恢复](p55/RECOVERY.md)
+
+沿用 P5.4 画面和全部分层素材。自动模式根据实际合成耗时与呈现间隔先降低次要动效，再调内部尺寸和自动帧率。F9 查看性能、重新检测或导出本机诊断，D 选择桌面模式、手动锁档或节能。保留 T、S、W、R 和 F8。建议从 1080P 输出、自动画质和自动后端开始。实际教室 Windows 与独显、长时间稳定性仍待验证。完整解压后运行 JunePromise.exe。
+
+---
+
 # 六月之约 · 极致画境 v0.6.4-preview
 
 [九种天气](p54/evidence/weather.jpg) · [八时段](p54/evidence/day.jpg) · [4K 原尺寸局部](p54/evidence/details.jpg) · [同机位全景](p54/evidence/before-after.jpg) · [开发与测试](p54/REPORT.md) · [分层素材](p54/ASSETS.md) · [Windows 验收](p5/WINDOWS.md)

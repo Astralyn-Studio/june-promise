@@ -2,7 +2,7 @@ name: Publish Windows x64 preview
 
 on:
   push:
-    branches: [dev/p5-light-and-weather, dev/p5-render-performance, fix/windows-desktop-compatibility, dev/p5-visual-remaster]
+    branches: [dev/p5-light-and-weather, dev/p5-render-performance, fix/windows-desktop-compatibility, dev/p5-visual-remaster, dev/p5-adaptive-performance]
     paths:
       - .github/release/preview.env
       - .github/release/NOTES.md
@@ -55,6 +55,7 @@ jobs:
             npm install --no-save --no-package-lock sharp@0.35.5
             bash build.sh
             bash pudong/check.sh --reuse-asset
+            if [[ -f p55/governor.cpp ]]; then g++ -std=c++17 p55/governor.cpp -o build/check-governor && build/check-governor || exit 1; fi
             bash p531/build-test.sh
             bash p532/test.sh
             cp pudong/evidence/current.json build/
@@ -159,7 +160,7 @@ jobs:
     needs: publish
     if: >-
       always() && !cancelled() && github.repository == 'Astralyn-Studio/june-promise' &&
-      (github.ref_name == 'dev/p5-render-performance' || github.ref_name == 'fix/windows-desktop-compatibility' || github.ref_name == 'dev/p5-visual-remaster') &&
+      (github.ref_name == 'dev/p5-render-performance' || github.ref_name == 'fix/windows-desktop-compatibility' || github.ref_name == 'dev/p5-visual-remaster' || github.ref_name == 'dev/p5-adaptive-performance') &&
       (needs.publish.result == 'success' ||
        (needs.publish.result == 'skipped' && contains(github.event.head_commit.message, '[mirror]')))
     runs-on: ubuntu-24.04

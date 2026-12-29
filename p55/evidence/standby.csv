@@ -1,0 +1,12 @@
+phase,seconds,cpu_one_core,lastDraw_delta,covered,suspended,paused
+warmup,2.310,69.687,14679.325,0,0,0
+playing,2.305,58.569,2.306,0,0,0
+covered-entry,2.286,0.000,0.000,1,0,0
+covered,2.300,0.435,0.000,1,0,0
+resumed,2.299,53.062,6.883,0,0,0
+paused-entry,2.301,0.869,0.029,0,0,1
+paused,2.298,0.000,0.000,0,0,1
+display-off,2.300,0.000,0.000,0,1,0
+locked,2.301,0.000,0.000,0,1,0
+suspend,2.298,0.000,0.000,0,1,0
+awake,2.300,55.657,13.768,0,0,0

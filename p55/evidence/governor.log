@@ -1,0 +1,9 @@
+time=35.00 step=1 level=2 cap=30
+time=55.05 step=2 level=1 cap=30
+time=108.53 step=1 level=2 cap=30
+time=128.55 step=2 level=1 cap=30
+time=309.10 step=1 level=2 cap=30
+time=14.00 step=1 level=0 cap=30
+time=115.05 step=2 level=0 cap=20
+time=135.10 step=3 level=0 cap=15
+PASS overload, headroom, cooldown, interrupted samples, invalid cache, fixed rate, low load

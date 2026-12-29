@@ -1,0 +1,11 @@
+Wine 10 headless Xvfb 3840x2160 96 dpi 24-bit
+wine-10.0 (Debian 10.0~repack-6)
+v24.22.3
+x86_64-w64-mingw32-g++-posix (GCC) 14-posix
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+Architecture:                            x86_64
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+quota 400000 100000
+memory limit 17179869184
+5f89ad46e3db6ecf2f59f20e790b54439a5b49c62b61e15a9e5219429fdfcb3c  ../p55/old/JunePromise.exe
+0d87e739dc40b002b9157be188302ea17190960b5514b8f33d876866675e2950  ../p55/new/JunePromise.exe

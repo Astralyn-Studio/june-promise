@@ -1,0 +1,5 @@
+Playback, snow to wet grid, same-grid smoothing and 9 dry recoveries passed
+Resolution crossfade, blank board, dirty rectangles, wet-glass clipping, lamp fade and clearing passed
+Quality switching, wet pane, reference coordinates, 330-degree projection and incidence boundaries passed
+Compatibility quality selection and 9 simulated returns to the dry grid passed
+735840 solar samples, 9 scenes, precipitation, stale data, smoothing, wetness, location and date checks passed.

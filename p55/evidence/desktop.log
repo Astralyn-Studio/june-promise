@@ -1,0 +1,10 @@
+PASS no shell, missing DefView, bounded 052c variants
+PASS owned WorkerW, small/hidden candidates, no list control, tray recovery, input transparency
+PASS wrong z-order rejected, 2px limit, negative coordinates, clean detach
+PASS lower Progman fallback
+PASS raised hierarchy, forced GDI, destruction invalidates canvas
+PASS display, lock, sleep and disconnect gates (synthetic flags)
+PASS replacement shell, 15 remounts and GDI compatibility
+PASS forced init fallback and GL request, actual GL layers llvmpipe (LLVM 19.1.7, 256 bits) / 4.5 (Compatibility Profile) Mesa 25.0.7-2+deb13u1
+PASS separate process synthetic host, PID mismatch rejected, clean return
+X connection to :99 broken (explicit kill or server shutdown).
