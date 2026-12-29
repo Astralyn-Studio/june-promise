@@ -1,0 +1,24 @@
+{
+  "tag_name": "v0.6.3.2-hotfix",
+  "target_commitish": "aea0fbae71ea0d28bdb86d2c7dc27d9fe3556d43",
+  "prerelease": true,
+  "html_url": "https://github.com/Astralyn-Studio/june-promise/releases/tag/v0.6.3.2-hotfix",
+  "assets": [
+    {
+      "name": "JunePromise-P5-x64.zip",
+      "size": 21850490,
+      "browser_download_url": "https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.3.2-hotfix/JunePromise-P5-x64.zip",
+      "digest": "sha256:25f44a67bd51423af4297b7afbd0f2de7ba92da896d9efa3accaabf48ee415dc"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 89,
+      "browser_download_url": "https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.3.2-hotfix/SHA256SUMS.txt",
+      "digest": "sha256:c5a95e7a4c9ad2d032658c7025269e7d322e1268321fea0f7f8642808e4f63d6"
+    }
+  ]
+}
+7d8c0bc2b152cf2eae3a276ee09b5392b0c60d06	refs/heads/fix/windows-desktop-compatibility
+aea0fbae71ea0d28bdb86d2c7dc27d9fe3556d43	refs/tags/v0.6.3.2-hotfix
+JunePromise-P5-x64.zip: OK
+No errors detected in compressed data of JunePromise-P5-x64.zip.

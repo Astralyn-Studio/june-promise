@@ -1,5 +1,7 @@
 # 六月之约 · 光候归真 v0.6.3.2-hotfix
 
+[深夜窗景对比](p532/evidence/night.jpg) · [六时段对照](p532/evidence/six.jpg) · [蓝调与深夜](p532/evidence/twilight.jpg)
+
 Windows x64 预发布。解压后运行 JunePromise.exe。按 W 试映，点自动返回上海时间及当前天气源。R 可开启天气同步并退出试映，离线启动保持离线。按 D 设置动态壁纸。Windows 10/11 实机待验收。
 
 [Windows x64](https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.3.2-hotfix/JunePromise-P5-x64.zip) · [SHA-256](https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.3.2-hotfix/SHA256SUMS.txt) · [验证报告](p532/REPORT.md) · [现场指南](p5/WINDOWS.md)

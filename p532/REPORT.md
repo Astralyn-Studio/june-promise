@@ -24,3 +24,13 @@
 在仓库根目录依次运行 bash build.sh、bash pudong/check.sh、bash p531/build-test.sh、bash p532/test.sh。将 WeatherTest.exe 和 pudong/evidence/current.json 放在独立空目录，运行 WeatherTest.exe，支持分层 GL 时再加 --gl。每次用新的测试目录，程序生成本地夹具缓存。发行包排除测试程序。
 
 截图脚本在隔离 Wine 环境运行，设置公开参考点、窗向 330°、自动灯，分辨率大于 1920×1080。把两个 EXE 分别放入 old 和 run 目录，旁边新建 art，依次运行 bash shots.sh old 和 bash shots.sh run。用 python3 compare.py art 检查。实际 EXE SHA-256 为 ce62819eb700de534f00e5933e8a78c1448e10c3dc57493907708fb72e1cf322。
+
+## 发布回读
+
+[GitHub Actions 52516617991](https://github.com/Astralyn-Studio/june-promise/actions/runs/52516617991) 从 aea0fba 构建。[Windows Server 2022 日志摘录](evidence/runner.log) 包括 GDI 窗口及模拟宿主的九种恢复、桌面回归、三个离线启动入口。软件设备 OpenGL 的证据仅来自 Wine。Windows 10/11 真机待验收。
+
+[GitHub 预发布](https://github.com/Astralyn-Studio/june-promise/releases/tag/v0.6.3.2-hotfix) 的 ZIP 和 SHA256SUMS.txt 均已通过公开链接重新下载。[校验结果](evidence/download.log) 记录标签、目标、附件与摘要。公开 ZIP 为 21,850,490 字节，SHA-256 为 `25f44a67bd51423af4297b7afbd0f2de7ba92da896d9efa3accaabf48ee415dc`。本机打包与 Actions 的 ZIP 条目权限不同，解压的 19 个文件逐字节相同。断点为 7d8c0bc 的发行配置及本次报告。Gitee 标签一致，镜像任务缺少 GITEE_TOKEN，仅做读检查，未发附件。添加仓库 Actions Secret 后单独重跑 [mirror](https://github.com/Astralyn-Studio/june-promise/actions/runs/52516617991/job/162477088636)。
+
+## Windows EXE 截图
+
+[六时段同条件对照](evidence/six.jpg) · [蓝调与午夜](evidence/twilight.jpg) · [顶灯常开新旧对照](evidence/night.jpg)

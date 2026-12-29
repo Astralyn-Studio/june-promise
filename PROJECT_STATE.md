@@ -1,5 +1,7 @@
 # P5.3.2 光候归真
 
+预发布 v0.6.3.2-hotfix 对应 aea0fba，发行配置 7d8c0bc。已从 GitHub 下载并核对附件。Gitee 同步标签，待授权补发行。
+
 从 fix/windows-desktop-compatibility 继续。天气来源和过渡在 src/weather.hpp，按键和面板见 src/input.hpp、src/wind.hpp，玻璃与夜景见 src/glazing.hpp、src/room.hpp。阅读 [报告](p532/REPORT.md) 和 [验收指南](p5/WINDOWS.md)。桌面修复保持，后续请在受权的 Windows 10/11 设备完成验收。
 
 # P5.3.1 稳驻桌面 · 热修复断点
