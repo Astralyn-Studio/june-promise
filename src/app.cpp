@@ -268,7 +268,12 @@ struct App{
    desk.quality=1+switchCount%3;
    dirty=true;
   }
-  target.select(desk.backend);
+  bool desktopFrame=desk.child!=nullptr;
+  target.select(desktopFrame?desk.backendForSurface():desk.backend);
+  if(desktopFrame&&!target.dc){
+   desk.log("dc-lost",40);desk.detach();desk.forceGdi=true;desk.next=0;return;
+  }
+  bool hadGL=desktopFrame&&target.rc;
   bool panel=panelActive()&&!desk.child;
   scene->backend(target.current()&&!panel);
   if(snapshot){
@@ -293,6 +298,12 @@ struct App{
   }else{
    auto rect=desk.area;
    int dw=desk.child?rect.right-rect.left:w,dh=desk.child?rect.bottom-rect.top:h;
+   if(desk.child){
+    RECT client{};
+    if(GetClientRect(desk.child,&client)&&client.right>0&&client.bottom>0){
+     dw=client.right;dh=client.bottom;
+    }
+   }
    int quality=desk.quiet||desk.onBattery?1:desk.quality;
    double configStart=now();
    finish.configure(*film,light::Finish::level(dw,dh,quality));
@@ -344,6 +355,7 @@ struct App{
     }
     quit=true;
    }
+   if(hadGL&&!target.rc){desk.log("gl-lost",41);desk.forceGdi=true;}
    desk.dirty=false;
   }
   meter::mark(11);dirty=false;lastDraw=t;
@@ -402,14 +414,22 @@ struct App{
 static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM a,LPARAM b){
  auto& d=app.desk;
  if(m==d.taskbar&&m){
-  d.tray=false;d.next=0;d.detach();return 0;
+  d.tray=false;d.trayDue=0;d.trayMiss=0;d.next=0;
+  if(d.wanted){
+   d.log("taskbar-created");
+   if(!d.sameShell()){d.detach();d.restart();}
+  }
+  return 0;
  }
  switch(m){
  case Desktop::callback:
   if(b==WM_RBUTTONUP||b==WM_CONTEXTMENU)desktopMenu();
   if(b==WM_LBUTTONDBLCLK)preview(true);
   return 0;
- case Desktop::restore:preview();return 0;
+ case Desktop::restore:d.log("second-launch");preview();return 0;
+ case WM_SYSCOMMAND:
+  if((a&0xfff0)==SC_RESTORE&&d.wanted&&d.controllerMinimized){preview();return 0;}
+  break;
  case WM_WTSSESSION_CHANGE:
   if(a==WTS_SESSION_LOCK||a==WTS_SESSION_UNLOCK)d.locked=a==WTS_SESSION_LOCK;
   if(a==WTS_CONSOLE_DISCONNECT||a==WTS_REMOTE_DISCONNECT)d.disconnected=true;
@@ -418,12 +438,12 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM a,LPARAM b){
   d.next=0;app.dirty=true;return 0;
  case WM_SIZE:app.display.rebind=true;app.w=LOWORD(b);app.h=HIWORD(b);app.dirty=true;return 0;
  case WM_DPICHANGED:{
-  if(d.wanted){d.detach();d.next=0;}
+  if(d.wanted){d.detach();d.restart();}
   auto r=(RECT*)b;
   if(app.full)app.bounds();else SetWindowPos(h,nullptr,r->left,r->top,r->right-r->left,r->bottom-r->top,SWP_NOZORDER|SWP_NOACTIVATE);
   app.dirty=true;return 0;}
  case WM_SETTINGCHANGE:if(a!=SPI_SETWORKAREA)break;[[fallthrough]];
- case WM_DISPLAYCHANGE:d.detach();d.next=0;if(app.full)app.bounds();app.dirty=true;return 0;
+ case WM_DISPLAYCHANGE:d.detach();d.restart();if(app.full)app.bounds();app.dirty=true;return 0;
  case WM_POWERBROADCAST:
   if(a==PBT_POWERSETTINGCHANGE&&b){
    auto p=reinterpret_cast<POWERBROADCAST_SETTING*>(b);
@@ -456,13 +476,14 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
  if(aware)aware(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
  INITCOMMONCONTROLSEX cc{sizeof(cc),ICC_STANDARD_CLASSES};InitCommonControlsEx(&cc);
  int argc=0;auto argv=CommandLineToArgvW(GetCommandLineW(),&argc);
- int backend=-1;bool eco=false;bool fullscreen=false,asWallpaper=false;int width=0,height=0,seconds=0;
+ int backend=-1;bool desktopGdi=false;bool eco=false;bool fullscreen=false,asWallpaper=false;int width=0,height=0,seconds=0;
  for(int i=1;i<argc;i++){
   wstring s=argv[i];if(s==L"--fullscreen")fullscreen=true;
   if(s.rfind(L"--preview=",0)==0){
    int d=_wtoi(s.c_str()+10);if(d<30000000&&dateSerial(d)>=0)app.previewDate=d;
   }
   if(s.rfind(L"--hour=",0)==0)app.fixedHour=std::clamp(_wtof(s.c_str()+7),0.,23.999);
+  if(s==L"--desktop-gdi")desktopGdi=true;
   if(s==L"--wallpaper")asWallpaper=true;
   if(s==L"--offline")app.offline=true;
   if(s.rfind(L"--weather=",0)==0)app.trial=std::clamp(_wtoi(s.c_str()+10),0,9);
@@ -483,8 +504,15 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
  HANDLE instanceLock=CreateMutexW(nullptr,FALSE,L"Local\\JunePromise-Pudong");
  if(!instanceLock)return 2;
  if(GetLastError()==ERROR_ALREADY_EXISTS){
-  auto prev=FindWindowW(className,nullptr);
-  if(prev&&!asWallpaper)PostMessageW(prev,Desktop::restore,0,0);
+  // The mutex is created before the artwork is decoded. A second launch
+  // during a cold start must not lose the request to restore the controller.
+  if(!asWallpaper){
+   for(int i=0;i<100;i++){
+    HWND prev=FindWindowW(className,nullptr);
+    if(prev&&PostMessageW(prev,Desktop::restore,0,0))break;
+    Sleep(50);
+   }
+  }
   CloseHandle(instanceLock);return 2;
  }
  try{
@@ -503,6 +531,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
   SetWindowPos(app.win,nullptr,0,0,ww+width-c.right,wh+height-c.bottom,SWP_NOMOVE|SWP_NOZORDER);
   app.desk.init(app.win,app.directory);
   if(backend>=0)app.desk.backend=backend;
+  if(desktopGdi)app.desk.compatibility=true;
   if(eco)app.desk.quiet=true;
   if(switchCount)switchLog=_wfopen(L"switches.csv",L"wb");
   // WGL may retain the windowed back buffer until its first swap. Bind

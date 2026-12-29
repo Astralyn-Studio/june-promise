@@ -1,3 +1,11 @@
+# 六月之约 · 稳驻桌面 v0.6.3.1-hotfix
+
+Windows x64 预发布热修复，优先处理 Windows 10 从预览进入壁纸时失败的问题。完整解压后运行 JunePromise.exe，按 D 选择设为桌面壁纸。若回退，请记录 D 编号，按 D 导出诊断或运行 Diagnostics.cmd。再次双击 EXE 可找回预览。无需管理员权限。原设备仍需复测。
+
+[下载 Windows x64 ZIP](https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.3.1-hotfix/JunePromise-P5-x64.zip) · [SHA-256](https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.3.1-hotfix/SHA256SUMS.txt) · [修复记录](p531/REPORT.md) · [现场验收](p5/WINDOWS.md)
+
+## 历史版本
+
 # 六月之约 · 渲染革新 v0.6.3-preview
 
 Windows x64 预发布。完整解压后双击 JunePromise.exe。按 D 选择壁纸、OpenGL 分层或 GDI 兼容模式及帧率。若显示异常，先退出，再用 Fullscreen-GDI.cmd。课堂建议先验收 1080p。4K 为分层合成，底图和光场 1672×941。真实硬件 GPU 和长期桌面稳定性待验收。

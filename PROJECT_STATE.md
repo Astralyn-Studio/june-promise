@@ -1,3 +1,7 @@
+# P5.3.1 稳驻桌面 · 热修复断点
+
+从 dev/p5-render-performance 的 44a531e 分出 fix/windows-desktop-compatibility。保留 v0.6.3-preview 和全部旧分支。先读 [修复报告](p531/REPORT.md) 与 [Windows 现场验收](p5/WINDOWS.md)。挂载逻辑见 src/desktop.hpp、src/desktop_menu.inc，恢复与电源消息见 src/app.cpp。若继续遇到问题，先取得 D 编号和用户同意分享的诊断报告，不能根据 Wine 的布局推断教室电脑根因。
+
 # P5.3 · 发行断点
 
 开发分支 dev/p5-render-performance。v0.6.3-preview 指向 550b371，发行配置在 9a4b353，GitHub 已发布并回读。先读 [实测与限制](p53/REPORT.md) 和 [验收表](p5/WINDOWS.md)。恢复时从开发分支继续，保留原有位置文件，勿提交私人配置。Gitee 等待仓库 Actions Secret 授权，见[镜像恢复](p53/MIRROR.md)。下一步需用获准的 Windows 10/11 设备测实际 GPU、桌面和 24 小时稳定性。

@@ -18,7 +18,7 @@ struct Presenter {
   auto& bi=bitmap.bmiHeader;
   bi.biSize=sizeof(bi);bi.biWidth=w;bi.biHeight=-h;
   bi.biPlanes=1;bi.biBitCount=32;bi.biCompression=BI_RGB;
-  if(backend==2)return;
+  if(!dc||backend==2)return;
   PIXELFORMATDESCRIPTOR fmt={};
   fmt.nSize=sizeof(fmt);fmt.nVersion=1;fmt.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;
   fmt.iPixelType=PFD_TYPE_RGBA;fmt.cColorBits=24;

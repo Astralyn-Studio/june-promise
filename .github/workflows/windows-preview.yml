@@ -2,7 +2,7 @@ name: Publish Windows x64 preview
 
 on:
   push:
-    branches: [dev/p5-light-and-weather, dev/p5-render-performance]
+    branches: [dev/p5-light-and-weather, dev/p5-render-performance, fix/windows-desktop-compatibility]
     paths:
       - .github/release/preview.env
       - .github/release/NOTES.md
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref_name != 'dev/p5-render-performance' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[preview]')
+    if: github.ref_name == 'dev/p5-light-and-weather' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[preview]')
     runs-on: ubuntu-24.04
     container: debian:trixie
     permissions:
@@ -43,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           source .github/release/preview.env
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview([.][0-9]+)?$ ]]
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-preview([.][0-9]+)?|\.[0-9]+-hotfix)$ ]]
           [[ "$TARGET" =~ ^[0-9a-f]{40}$ ]]
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git merge-base --is-ancestor "$TARGET" HEAD
@@ -55,6 +55,7 @@ jobs:
             npm install --no-save --no-package-lock sharp@0.35.5
             bash build.sh
             bash pudong/check.sh
+            bash p531/build-test.sh
             if [[ -n "${EXPECTED_EXE_SHA256:-}" ]]; then
               printf '%s  %s\n' "$EXPECTED_EXE_SHA256" portable/JunePromise.exe | sha256sum -c -
             fi
@@ -78,6 +79,12 @@ jobs:
           path: release/
           if-no-files-found: error
 
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-fixture
+          path: release-source/build/DesktopTest.exe
+          if-no-files-found: error
+
   smoke:
     needs: build
     runs-on: windows-2022
@@ -89,6 +96,16 @@ jobs:
         with:
           name: windows-x64-preview
           path: release
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: desktop-fixture
+          path: fixture
+      - name: Exercise synthetic Win32 desktop hierarchies (not Explorer)
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          & .\fixture\DesktopTest.exe
+          if ($LASTEXITCODE -ne 0) { throw "Desktop fixture failed" }
       - name: Boot the packaged executable offline on Windows Server
         shell: pwsh
         run: |
@@ -130,7 +147,7 @@ jobs:
     needs: publish
     if: >-
       always() && !cancelled() && github.repository == 'Astralyn-Studio/june-promise' &&
-      github.ref_name == 'dev/p5-render-performance' &&
+      (github.ref_name == 'dev/p5-render-performance' || github.ref_name == 'fix/windows-desktop-compatibility') &&
       (needs.publish.result == 'success' ||
        (needs.publish.result == 'skipped' && contains(github.event.head_commit.message, '[mirror]')))
     runs-on: ubuntu-24.04

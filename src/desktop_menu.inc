@@ -1,7 +1,9 @@
 void preview(bool settings=false){
  auto& desk=app.desk;
- desk.wanted=false;
+ desk.wanted=false;desk.controllerMinimized=false;
+ app.caption();
  desk.detach();
+ desk.log("preview");
  ShowWindow(app.win,SW_RESTORE);
  SetForegroundWindow(app.win);
  if(settings)bell::ui.go(4);
@@ -18,29 +20,39 @@ void wallpaper(){
  bell::ui.page=0;
  if(app.full)app.fullscreen();
  desk.wanted=true;
- desk.attempts=0;
- desk.next=0;
+ desk.restart();desk.log("requested");
 }
 void updateDesktop(double t){
  auto& d=app.desk;
  if(t<d.next||d.suspended())return;
  d.next=t+1;
- if(!d.tray)d.addTray();
- if(d.wanted&&(!d.child||!d.valid()||!d.tray)){
-  bool attached=d.attach();
-  if(attached){
-   d.attempts=0;
-   ShowWindow(app.win,SW_HIDE);
-   app.dirty=true;
-  }else{
-   d.log("retry");
-   if(++d.attempts>=4){
-    preview();
-    app.caption();
-    SetWindowTextW(app.win,L"六月之约 · 桌面宿主或托盘不可用，已回到预览　D 查看选项");
-    d.log("fallback");
+ if(!d.tray&&t>=d.trayDue)d.addTray();
+ if(d.wanted){
+  if(d.child){
+   int problem=d.verify(true);
+   if(problem){
+    d.log("host-lost",problem);d.detach();d.restart();
    }
   }
+  if(!d.child){
+   if(d.attach()){
+    d.attempts=0;
+    d.control();
+    app.dirty=true;app.finish.refresh=true;
+    if(app.scene)app.scene->last=-1e14;
+   }else{
+    d.log("retry",d.error,d.nativeError);
+    if(d.attempts>=7||d.error==14||d.error==30){
+     d.log("fallback",d.error,d.nativeError);
+     d.wanted=false;d.controllerMinimized=false;d.detach();
+     ShowWindow(app.win,SW_SHOWNOACTIVATE);
+     app.dirty=true;app.finish.refresh=true;
+     wchar_t msg[240]{};
+     swprintf(msg,240,L"六月之约 · D%02d %ls · 已回到预览　D 导出诊断",d.error,Desktop::reason(d.error));
+     SetWindowTextW(app.win,msg);
+    }else d.next=now()+(++d.attempts<4?.45:1.4);
+   }
+  }else d.control();
  }
  bool wasCovered=d.covered;
  d.policy();
@@ -85,7 +97,8 @@ void desktopMenu(){
  item(7,L"电池供电时限帧",d.battery);
  item(8,L"低动效与节能",d.quiet);
  item(9,L"动态雨雪与水珠",d.effects);
- item(10,L"写入桌面诊断记录");
+ item(12,L"壁纸强制 GDI（关闭则自动兼容）",d.compatibility);
+ item(10,L"导出桌面诊断（本机）");
  AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
  item(11,L"退出六月之约");
  POINT pt{};GetCursorPos(&pt);
@@ -104,15 +117,16 @@ void desktopMenu(){
   case 7:d.battery=!d.battery;break;
   case 8:d.quiet=!d.quiet;break;
   case 9:d.effects=!d.effects;break;
-  case 10:d.log("manual");return;
+  case 10:d.exportLog();return;
+  case 12:d.compatibility=!d.compatibility;d.forceGdi=false;app.finish.refresh=true;break;
   case 11:app.quit=true;return;
   default:
-   if(id>=60&&id<=62){d.backend=id-60;app.finish.refresh=true;break;}
+   if(id>=60&&id<=62){d.backend=id-60;d.forceGdi=false;app.finish.refresh=true;break;}
    if(id>=70&&id<=73){d.cap=id-70;break;}
    if(id>=50&&id<=53){d.quality=id-50;break;}
    if(id<100||size_t(id-100)>d.screens.size())return;
    d.device=id==100?L"":d.screens[id-101].name;
-   d.detach();d.attempts=0;
+   d.detach();d.restart();
  }
  d.store();d.next=0;app.dirty=true;
 }
