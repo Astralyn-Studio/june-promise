@@ -1,3 +1,7 @@
+# P5.4a · 极致画境
+
+从 df5f93d 继承 aea0fba，在 dev/p5-visual-remaster 保存旧版采集脚本和分层绘画。Wine 10 下旧版 GDI 4K 晴天 25.48 FPS，大雨 29.74 FPS，各 8 秒。见 p54/ASSETS.md。
+
 # P5.3.2 光候归真
 
 预发布 v0.6.3.2-hotfix 对应 aea0fba，发行配置 7d8c0bc。已从 GitHub 下载并核对附件。Gitee 同步标签，待授权补发行。
