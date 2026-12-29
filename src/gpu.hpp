@@ -31,6 +31,7 @@ struct LayerGL{
  double clock=-1;
  bool initialized=false;
  struct Four{float x,y,z,w;};
+ int firstRay=0,endRay=0;
  std::vector<Four> rays;
  june::Bytes ink;
  template<class T>bool fetch(T& fn,const char* key){
@@ -187,9 +188,19 @@ void main(){
    }
    if(a.wasVisible&&geometry!=a.geometryId){
     geometry=a.geometryId;
-    rays.assign(N,{});
-    for(auto q:a.rays)rays[q.p/4]={q.u,q.v,q.weight,0};
-    bind(0,1);glTexSubImage2D(GL_TEXTURE_2D,0,0,0,W,H,GL_RGBA,GL_FLOAT,rays.data());
+    // Include the previous footprint to clear vanished light. First upload
+    // initializes the complete texture, even on a new desktop context.
+    if(rays.empty()){rays.resize(N);endRay=H;}
+    std::fill(rays.begin()+firstRay*W,rays.begin()+endRay*W,Four{});
+    int top=H,bottom=0;
+    for(auto q:a.rays){
+     int row=q.p/(4*W);
+     top=std::min(top,row);bottom=std::max(bottom,row+1);
+     rays[q.p/4]={q.u,q.v,q.weight,0};
+    }
+    int y=std::min(top,firstRay),rows=std::max(bottom,endRay)-y;
+    bind(0,1);glTexSubImage2D(GL_TEXTURE_2D,0,0,y,W,rows,GL_RGBA,GL_FLOAT,rays.data()+y*W);
+    firstRay=top;endRay=bottom;
    }
    bind(0,3);glTexSubImage2D(GL_TEXTURE_2D,0,0,0,512,1,GL_RGBA,GL_FLOAT,a.forces);
    bindFbo(GL_FRAMEBUFFER,fb);glViewport(0,0,W,H);

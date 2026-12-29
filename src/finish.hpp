@@ -23,7 +23,10 @@ struct Finish {
  }
  void configure(const Film& f,int l){
   if(lastLevel==l)return;
-  lastLevel=l;
+  lastLevel=-1;
+  if(l<2&&width>(l?2560:1920)){
+   Bytes().swap(detail);Bytes().swap(under);Bytes().swap(canvas);
+  }
   width=l==2?3840:l==1?2560:1920;
   height=width*9/16;
   detail.assign(width*height,128);
@@ -34,7 +37,7 @@ struct Finish {
    if(glassAt(u,v)||(v>=144&&v<=214&&u>=1050&&u<=1117))detail[j*width+i]=128;
   }
   canvas.resize(width*height*4);
-  under.resize(canvas.size());
+  under.resize(canvas.size());lastLevel=l;
   // Cached dots are byte offsets into the old canvas. Never crossfade
   // those offsets after a resize or an AC/battery quality change.
   chalk.ink.clear();prior.ink.clear();refresh=true;generation=-1;
@@ -102,6 +105,7 @@ struct Finish {
     int px=x<tether?int((u-dx*u*.014f)*stride*256):(cursor+x*xstep)>>8;
     if(unsigned(px)>=881*256||unsigned(py)>=1321*65536)continue;
     auto row=&f.cloth[(py>>16)*882+(px>>8)];
+    if(!(row[0]|row[1]|row[882]|row[883]))continue;
     int fx=px&255,fy=(py>>8)&255;
     int top=256*row[0]+fx*(row[1]-row[0]);
     int bot=256*row[882]+fx*(row[883]-row[882]);
@@ -182,6 +186,7 @@ struct Finish {
   }
   meter::mark(6);
   updates.clear();
+  bool repaint=refresh||previousFade!=fade||previousOpacity!=opacity;
   std::mutex changed;
   scaler.sample(light,W,H,width,height,refresh,[&](int x,int y,int w,int h,const void* patch){
    int edge=width*384/W,base=height*576/H;
@@ -189,6 +194,7 @@ struct Finish {
    // tile spanning the window is copied to GDI twice on every update.
    {
    std::lock_guard<std::mutex> lock(changed);
+   if(x<1200*width/W&&x+w>560*width/W&&y<506*height/H&&y+h>211*height/H)repaint=true;
    if(x+w>edge&&y<base)
     updates.push_back({std::max(x,edge),y,x+w-std::max(x,edge),std::min(h,base-y)});
    if(y+h>base)updates.push_back({x,std::max(y,base),w,y+h-std::max(y,base)});
@@ -254,7 +260,7 @@ struct Finish {
    }
   };
   restore(0,0,384,576);
-  if(!shader&&(!chalk.ink.empty()||!prior.ink.empty()))restore(560,211,1200,506);
+  if(repaint&&!shader&&(!chalk.ink.empty()||!prior.ink.empty()))restore(560,211,1200,506);
   meter::mark(7);
   canopy(stage,sky);
   meter::mark(8);
@@ -264,6 +270,7 @@ struct Finish {
   if(shader)return;
   cloth(film,stage.pane,canvas,width,height,stage.pair);
   meter::mark(10);
+  if(!repaint)return;
   if(fade<1)prior.draw(canvas,(1-fade)*opacity);
   chalk.draw(canvas,fade*opacity);
   if(fade>=1)prior.ink.clear();

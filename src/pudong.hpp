@@ -230,11 +230,28 @@ struct Atmosphere:Stage{
      float cloudShade=wave[int((q.u*.014f+q.v*.004f)/.024f)];
      float foliage=.42f+.44f*s.season;
      float k=q.weight*(1-foliage*(1-d))*transmission*cloudShade*shadow;
+#if defined(__SSE2__)
+     // Four lanes in storage order, preserving the original float operations.
+     int word;memcpy(&word,&still[q.p],4);
+     auto zero=_mm_setzero_si128();
+     auto bytes=_mm_unpacklo_epi8(_mm_cvtsi32_si128(word),zero);
+     auto base=_mm_cvtepi32_ps(_mm_unpacklo_epi16(bytes,zero));
+     auto gain=_mm_add_ps(_mm_set_ps(0,96,102,56),_mm_mul_ps(base,_mm_set1_ps(.045f)));
+     auto beam=_mm_set_ps(0,s.beam.r,s.beam.g,s.beam.b);
+     auto room=_mm_sub_ps(_mm_set1_ps(255),base);
+     auto head=_mm_min_ps(_mm_set1_ps(1),_mm_mul_ps(room,_mm_set_ps(0,.012f,.011f,.009f)));
+     auto light=_mm_mul_ps(_mm_mul_ps(gain,beam),_mm_set1_ps(k));
+     auto rgb=_mm_add_ps(base,_mm_mul_ps(light,head));
+     auto ints=_mm_cvttps_epi32(_mm_add_ps(rgb,_mm_set1_ps(.5f)));
+     word=_mm_cvtsi128_si32(_mm_packus_epi16(_mm_packs_epi32(ints,zero),zero));
+     memcpy(&projected[q.p],&word,4);
+#else
      auto ptr=&projected[q.p];C c=read(&still[q.p]);
      C incident=(C{96,102,56}+c*.045f)*s.beam*k;
      // Channel headroom keeps highlights on the wood and paper.
      C room=C{255,255,255}-c;
      write(ptr,c+incident*C{sat(room.r*.012f),sat(room.g*.011f),sat(room.b*.009f)});
+#endif
     }
    });
   }

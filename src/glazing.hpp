@@ -30,6 +30,12 @@ struct Glazing{
  std::vector<Drop> drops,fadingDrops;
  std::vector<float> fadingDew;
  float residue=0;
+ bool trails=false;
+ // Cache opaque trim and stationary scenery only, before rain and cloth.
+ // Match every lighting/weather input exactly, never a quantized time.
+ Bytes stationary=Bytes(GW*GH*4);
+ std::array<float,33> lastLight{};
+ bool cached=false;
  void resetWeather(bool fade){
   fadingDrops.clear();fadingDew.clear();
   if(fade){
@@ -37,7 +43,7 @@ struct Glazing{
    if(std::any_of(dew.begin(),dew.end(),[](float a){return a>0;}))fadingDew=dew;
   }
   drops.clear();credit=0;merges=0;residue=fade?1:0;
-  std::fill(dew.begin(),dew.end(),0);
+  trails=false;std::fill(dew.begin(),dew.end(),0);
   seed=48721;
   for(auto& q:fall)q={rnd()*310,rnd()*570,rnd(),rnd()*6.28f};
  }
@@ -143,6 +149,11 @@ struct Glazing{
   float high=fmodf(t*1.58f+447,1024.f);
   const C lining=mix(C{17,20,26},C{49,46,40},s.light)*(1-.62f*storm);
   const C ink=mix(C{24,29,41},C{45,62,81},s.light);
+  std::array<float,33> key={s.room.r,s.room.g,s.room.b,s.hemi.r,s.hemi.g,s.hemi.b,
+   s.upper.r,s.upper.g,s.upper.b,s.lower.r,s.lower.g,s.lower.b,s.light,s.lamp,s.deep,s.night,s.gold,
+   mist.r,mist.g,mist.b,thick,wet,blur,bank,thickness,float(open),float(economy),paneTint.r,paneTint.g,paneTint.b};
+  bool reuse=cached&&key==lastLight;
+  cached=true;lastLight=key;
   pair.pass(GH,[&](int first,int end){
   for(int y=first;y<end;y++){
    const float depthMotion=sm(310,238,y)+.58f*sm(410,483,y);
@@ -155,9 +166,10 @@ struct Glazing{
    int i=y*GW+x,j=y*W+x;
    if(!mask[i]&&!sky[i]){
     if(nativeCloth||veil[i]>.01f){
+     float edge=edgeBlend[i];if(edge==0)continue;
+     if(reuse&&edge==1){memcpy(&out[4*j],&stationary[4*i],4);continue;}
      C clean=read(&window[4*i]);
      C original=read(&out[4*j]);
-     float edge=edgeBlend[i];if(edge==0)continue;
      C local=clean*mix(s.room,s.hemi,sm(338,290,x)*sm(568,534,y))+C{36,29,19}*s.lamp;
      if(s.deep>0){
       // Relight the clean mullions and sill without the baked-in blue
@@ -177,10 +189,13 @@ struct Glazing{
       local=mix(local,trim,s.deep);
      }
      write(&out[4*j],mix(original,local,edge));
+     if(edge==1)memcpy(&stationary[4*i],&out[4*j],4);
     }
     continue;
    }
 
+   bool fixed=!sky[i]&&!leafEdge[i];
+   if(reuse&&fixed){memcpy(&out[4*j],&stationary[4*i],4);continue;}
    float sample=x+(leafEdge[i]?strength*(.65f*waveY[y]+.46f*waveX[x])*depthMotion:sky[i]?drift[y]:0);
    int ix=std::clamp(int(sample),0,GW-2);
    auto tap=[&](int u){
@@ -199,6 +214,7 @@ struct Glazing{
     float cloud=sm(180,244,c.r);
 
     c=mix(skyColor,mix(s.cloudBase,s.cloudTop,cloud),cloud)+C{12,12,9}*cloud;
+    if(billow>0){
     auto column=clouds.data()+y*1024;
     int pos=x+int(advection);
     float rolling=mix(column[pos&1023],column[(pos+1)&1023],advection-int(advection));
@@ -216,6 +232,7 @@ struct Glazing{
        -ink*((.17f+.30f*thunder)*sm(.44f,.86f,rolling)*(1-.78f*s.deep));
     c=mix(c,underside,std::max(cover,sm(.67f,.96f,m.cloud)));
 
+    }
    }else{
     if(!economy&&blur>0&&!leafEdge[i]&&y>=315&&y<465)
      c=mix(c,read(&defocus[i*4]),blur*box(y,329,455,10));
@@ -260,6 +277,7 @@ struct Glazing{
    }
    if(s.stars>.01f&&sky[i]&&hash(x,y)>.9991f)c=c+C{122,128,135}*(s.stars*(1-m.cloud));
    write(&out[4*j],c);
+   if(fixed)memcpy(&stationary[4*i],&out[4*j],4);
   }
   }
   });
@@ -324,9 +342,11 @@ struct Glazing{
    a.y+=a.v*dt;
    if(!paneWet(int(a.x),int(a.y),open)){a.r=0;continue;}
    if(a.v>2)for(int y=int(a.y);y>=int(a.y-a.v*dt)&&y>=0;--y)
-    if(paneWet(int(a.x),y,open))dew[y*GW+int(a.x)]=1;
+    if(paneWet(int(a.x),y,open)){dew[y*GW+int(a.x)]=1;trails=true;}
   }
   drops.erase(std::remove_if(drops.begin(),drops.end(),[](Drop d){return d.r<.45f;}),drops.end());
+  bool check=!nativeCloth||trails||!fadingDew.empty();
+  trails=false;
   for(int y=0;y<GH;y++){
    float depth=y/555.f;
    float wave=depth*(mix(sway,curl,depth*depth)+.23f*breeze*sinf(phase-y*.011f));
@@ -334,11 +354,12 @@ struct Glazing{
    float dy=std::clamp(wave*15.f+depth*4*curlV,-13.f,21.f);
    offsetX[y]=dx;offsetY[y]=dy;
    twist[y]=depth*(curl-sway+.23f*breeze*sinf(phase*.71f-y*.017f));
+   if(!check)continue;
    for(int x=0;x<GW;x++){
     int i=y*GW+x;
     if(!fadingDew.empty()&&fadingDew[i]>0&&paneWet(x,y,open))put(x,y,paneTint,.26f*residue*fadingDew[i]);
     if(dew[i]>0){if(water&&paneWet(x,y,open))put(x,y,paneTint,.26f*dew[i]);
-     dew[i]=water?std::max(0.f,dew[i]-dt*(.10f+.09f*(1-wet))):0;}
+     dew[i]=water?std::max(0.f,dew[i]-dt*(.10f+.09f*(1-wet))):0;trails|=dew[i]>0;}
     if(nativeCloth)continue;
     float px=x-dx*std::min(1.f,x*.014f),py=y+dy*(.34f+.0023f*x);
     if(px<0||px>=GW-1||py<0||py>=GH-1)continue;
