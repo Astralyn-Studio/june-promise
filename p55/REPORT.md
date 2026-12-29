@@ -81,3 +81,25 @@ F9 或显示页的画质按钮打开性能页。帧率、帧间隔及 CPU 为打
 [模拟桌面运行循环](evidence/standby.csv) 以 1920×1080、GDI、大雨运行。使用模拟宿主、受控前台 HWND 和电源标志，真实定时器每约 2.3 秒检查。播放阶段 CPU 58.57%，覆盖稳定段 0.44%，手动暂停稳定段、关屏、锁定、睡眠均无新绘制，CPU 读数接近零。退出覆盖与唤醒后绘制恢复。lastDraw_delta 为上次绘图时间戳的变化，唤醒后的大值包含停顿，首段起点为哨兵值，不能当帧时间。原生 Explorer、真实投屏、硬件显示器、DPI 热插拔、登录启动和异常断电恢复均未在教室验收。
 
 测试程序与公开版本分离。运行包只随附使用与验收材料、授权文件、诊断和快捷启动入口。请按 [恢复文档](RECOVERY.md) 核对发行标签和测试边界。
+
+## 反向补测与持续运行
+
+针对 1080P 两个场景和 2K 大雨，追加新、旧、旧、新两轮，合计各四轮。以下是全部四轮的中位数，首测记录保留在上表。工作及 P99 单位为毫秒。
+
+|场景|旧工作|新工作|旧 FPS|新 FPS|旧 CPU %|新 CPU %|旧 P99|新 P99|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|1080P 晴天|16.69|16.15|29.90|29.64|71.25|68.11|66.21|72.18|
+|1080P 大雨|13.76|13.55|29.91|29.81|60.24|54.85|49.36|66.32|
+|2K 大雨|15.14|14.59|29.83|29.74|64.81|60.23|58.28|57.94|
+
+补测用 recheck.sh，原始记录按 1 至 4 编号。共享环境短测波动明显，不能以四轮中位数推断教学场景长帧已消失。
+
+另做一次 1080P GDI 大雨 90.046 秒采样，2599 个间隔，平均 28.863 FPS，P95 50.652 ms、P99 96.004 ms，最长 416.319 ms。单核 CPU 66.82%，逐秒记录首尾工作集从 198.70 到 199.39 MiB，增加 0.69 MiB。测试开启 trace，会在进程内累计帧样本，期间存在归档等共享负载，不能据此断定或排除泄漏。未执行 24 小时真机长测。完整数据见 [测试原始文件](evidence/performance.zip)。
+
+从四轮中位数看，1080P 晴天和大雨平均工作耗时略降，P99 仍高于旧版。2K 大雨从首测回退变为略快，方向不稳定，暂不能确认可重复的增益。完整原始记录保留差值为正或为负的全部轮次。主测与反向补测期间没有同时运行本项目的其他渲染基准，云端仍存在调度噪声。
+
+## 远程核验
+
+- [GitHub 预发布](https://github.com/Astralyn-Studio/june-promise/releases/tag/v0.6.5-preview) 指向 116a1d4ffede6922d4884f10aa8493d8b3d425a1，触发提交 cfa8e8c。Actions [运行 52550361692](https://github.com/Astralyn-Studio/june-promise/actions/runs/52550361692) 独立编译与 EXE 哈希验证成功。Windows Server 2022 [模拟宿主、天气和离线启动](evidence/server.log) 通过，未代替真实 Win10/11 验收。部分上游 Actions 存在 Node 20 运行时弃用提示，后续维护需更新固定引用。
+- [Windows x64 ZIP](https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.5-preview/JunePromise-P5-x64.zip) 及 [SHA-256 文件](https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.5-preview/SHA256SUMS.txt) 已[回读](evidence/download.log)。ZIP 共 22318373 字节，SHA-256 为 86dd7e4c4cd8bb1d853dd17630612d218e54653ded7e668d40c405d3e2a28e29。远程归档与本机 ZIP 容器哈希不同，解包后 19 个文件逐字节一致，EXE 哈希 0d87e739dc40b002b9157be188302ea17190960b5514b8f33d876866675e2950。以远程校验清单为准。
+- [Gitee 镜像](https://gitee.com/Astralyn/june-promise) 的[分支与标签](evidence/gitee-ref.txt) 已同步。[只读提示](evidence/mirror-readback.txt) 表明任务没有可用的 GITEE_TOKEN。公开接口再次查询未见本版预发布和两个附件。按[设置及独立重试说明](../.github/release/README.md) 配置后仅重跑镜像。没有单独的国内重建包。
