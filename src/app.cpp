@@ -247,6 +247,20 @@ struct App{
   if(p)stopTime=now();else {double elapsed=now()-stopTime;epoch+=elapsed;previewStart+=elapsed;}
   paused=p;caption();dirty=true;
  }
+ void exportPerformance(){
+  auto& p=perf;
+  if(!directory.empty())if(auto f=_wfopen((directory+L"\\last-performance.txt").c_str(),L"wb")){
+   auto& target=desk.child?desk.canvas:display;
+   fprintf(f,"WinBuild=%d display=%dx%d refresh=%d primary=%d dpi=%d output=%dx%d composite=%d backend=%s softwareGL=%d maxTexture=%d\n",
+    p.build,p.screenW,p.screenH,p.refresh,int(p.primary),p.density,p.outputW,p.outputH,finish.width,
+    target.rc?"GL":"GDI",int(target.softwareGL),p.maxTexture);
+   fprintf(f,"auto=%d step=%d changes=%d light=%d lowMemory=%d glLost=%d suspended=%d covered=%d paused=%d battery=%d night=%d\n",
+    p.automatic,p.g.step,p.g.changes,p.light,p.low,p.glLost,desk.suspended(),desk.covered,paused,desk.onBattery,p.night);
+   fprintf(f,"target=%d fps=%.2f interval_ms=%.2f work_ms=%.2f cpu_one_core=%.1f working_MiB=%.1f\n",p.goal,p.fps,p.ms,p.work,p.usage,p.ram);
+   fclose(f);
+  }
+  desk.exportLog();
+ }
  void render(double t){
   double begin=now();meter::begin();
   long long step=(long long)(std::max(0.,(paused?stopTime:t)-epoch)*film->hz);
@@ -373,8 +387,10 @@ struct App{
   }
   meter::mark(11);dirty=false;lastDraw=t;
   double end=now();
+  int priorStep=perf.g.step;
   perf.sample(end,end-begin,!paused&&!panel&&oldLevel==perf.actual&&!switchCount,
               perf.goal,!desk.cap&&pref.rate==30,meter::enabled&&autoTest);
+  if(perf.g.step!=priorStep)desk.log(perf.g.step>priorStep?"adapt-down":"adapt-up");
   stats.frame(end,end-begin,skipped);
   if(stats.ready()){
    wstring report=autoTest?L"metrics.csv":directory+L"\\metrics.csv";

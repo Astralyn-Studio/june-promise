@@ -143,6 +143,10 @@ int main(int argc,char** argv){
   d.restart();assert(d.attach()&&d.parent==good&&!d.canvas.rc);safe(d);
   first=d.child;d.detach();assert(!IsWindow(first)&&!d.canvas.dc);
  }
+ d.screenOff=true;assert(d.suspended());d.locked=true;d.screenOff=false;assert(d.suspended());
+ d.sleeping=true;d.locked=false;assert(d.suspended());d.sleeping=false;d.disconnected=true;
+ assert(d.suspended());d.disconnected=false;assert(!d.suspended());
+ puts("PASS display, lock, sleep and disconnect gates (synthetic flags)");
  puts("PASS replacement shell, 15 remounts and GDI compatibility");
  d.compatibility=false;d.backend=1;d.canvas.simulateInitFailure=true;
  assert(d.attach()&&!d.canvas.rc);safe(d);d.detach();

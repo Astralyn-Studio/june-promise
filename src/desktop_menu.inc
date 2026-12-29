@@ -98,7 +98,8 @@ void desktopMenu(){
  item(8,L"低动效与节能",d.quiet);
  item(9,L"动态雨雪与水珠",d.effects);
  item(12,L"壁纸强制 GDI（关闭则自动兼容）",d.compatibility);
- item(10,L"导出桌面诊断（本机）");
+ item(13,L"性能与画质（窗口）   F9");
+ item(10,L"导出桌面与性能诊断（本机）");
  AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
  item(11,L"退出六月之约");
  POINT pt{};GetCursorPos(&pt);
@@ -117,7 +118,8 @@ void desktopMenu(){
   case 7:d.battery=!d.battery;break;
   case 8:d.quiet=!d.quiet;break;
   case 9:d.effects=!d.effects;break;
-  case 10:d.exportLog();return;
+  case 10:app.exportPerformance();return;
+  case 13:if(d.wanted)preview();bell::ui.go(10);return;
   case 12:d.compatibility=!d.compatibility;d.forceGdi=false;app.finish.refresh=true;break;
   case 11:app.quit=true;return;
   default:

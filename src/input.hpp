@@ -82,6 +82,16 @@ void invoke(int id){
  if(id==Close){if(applyInput())ui.close();return;}
  if(!applyInput())return;
  if(id==240){desktopMenu();return;}
+ if(id==241){ui.go(10);return;}
+ if(id==242){app.perf.retest();ui.say(L"关闭面板后重新检测，保留手动设置");return;}
+ if(id==243){app.exportPerformance();return;}
+ if(id==244){
+  auto& d=app.desk;
+  d.quality=d.cap=d.backend=0;d.quiet=false;d.effects=true;d.battery=d.throttle=true;
+  d.compatibility=d.forceGdi=false;d.store();d.next=0;app.pref.rate=30;
+  app.perf.retest();ui.touched=true;ui.persist();return;
+ }
+ if(id==245){ui.go(4);return;}
  if(id==200||id==201){ui.go(id==200?9:3);return;}
  if(id==214||id==215){ui.edit=id;ui.typed.clear();return;}
  if(id>=202|| (id==Reset&&ui.page==9)){
@@ -199,6 +209,7 @@ void key(int k){
  case 'R':automatic(true);break;
  case '1':case '2':case '3':app.switchScene(k=='1'?20270101:k=='2'?20270321:20270621);break;
  case VK_SPACE:app.pause(!app.paused);break;
+ case VK_F9:ui.go(10);break;
  case VK_F8:if(!app.stats.active){app.pause(false);invoke(Sample);}break;
  case 'Q':if(!ui.page)app.quit=true;break;
  }

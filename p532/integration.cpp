@@ -128,5 +128,5 @@ int main(int argc,char** argv){
   }
   app.display.close();
  }
- d.close();DestroyWindow(shellFixture);DestroyWindow(back);DestroyWindow(app.win);
+ d.close();DestroyWindow(shellFixture);DestroyWindow(back);DestroyWindow(app.win);return 0;
 }

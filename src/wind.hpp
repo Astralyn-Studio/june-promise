@@ -136,7 +136,7 @@ struct Panel:Canvas {
   const int glyphs[]={g_calendar,g_sun,g_wind,g_display,g_sliders,g_info};
   float x=503;
   for(int j=0;j<6;j++){
-   bool on=(page==9&&j==2)||page==j+1||(j==1&&page==7);float width=(j==0?83:67);
+   bool on=(page==10&&j==3)||(page==9&&j==2)||page==j+1||(j==1&&page==7);float width=(j==0?83:67);
    if(on)box(x,158,width,3.4,1.5,s.active);
    U c=on?s.accent:s.sub;
    icon(glyphs[j],x+12,120,20,c);text(x+31,120,labels[j],16,c,0,on?2:0);
@@ -342,13 +342,48 @@ struct Panel:Canvas {
   rule(630,584,576);text(630,613,L"播放环境动画",16,s.ink);toggle(Animation,1159,613,!app.paused);
   foot(L"正北 0°，顺时针增加　·　地平遮挡 0 至 89°");
  }
+ void performance(){
+  auto& p=app.perf;auto& d=app.desk;
+  auto size=[](int n){return n==2?3840:n==1?2560:1920;};
+  text(234,207,L"性能与画质",28,s.ink,0,2,1);
+  text(1206,207,L"场景采样   /   F9",16,s.sub,1);
+  rule(234,240,972);
+  photo(234,268,387,218);
+  text(234,522,format(L"%.1f FPS     %.1f ms",p.fps,p.ms),29,s.ink,0,2);
+  text(234,563,format(L"目标 %d FPS     工作 %.1f ms",p.goal,p.work),16,s.sub);
+  text(234,602,format(L"CPU %.0f%% 单核    内存 %.0f MiB",p.usage,p.ram),16,s.sub);
+  auto line=[&](int i,const wchar_t* title,wstring value){
+   float y=278+i*49;
+   text(675,y,title,16,s.sub);text(1205,y,value,16,s.ink,1);
+   if(i<5)rule(675,y+24,530);
+  };
+  line(0,L"画质",format(L"%ls   /   推荐 %dP",p.automatic?L"自动":L"手动锁定",size(p.g.level())*9/16));
+  int w=app.finish.width;
+  line(1,L"上次合成",format(L"%d × %d   /   %ls",w,w*9/16,p.light?L"低动效":L"高品质"));
+  line(2,L"窗口输出",format(L"%d × %d    %d%%   %ls",app.w,app.h,p.density*100/96,p.refresh?format(L"%d Hz",p.refresh).c_str():L"刷新率未知"));
+  line(3,L"图形",app.display.rc?(app.display.softwareGL?L"OpenGL 软件":L"OpenGL 分层   /   GPU 占用未知"):L"GDI 软件   /   GPU 占用未知");
+  line(4,L"环境",format(L"%ls %d × %d   /   Windows %d",p.primary?L"主屏":L"副屏",p.screenW,p.screenH,p.build));
+  const wchar_t* state=p.low?L"D42 内存不足，已限制画质":p.glLost?L"D41 图形故障，已切换 GDI":
+    app.paused?L"手动暂停":d.onBattery?L"电池节能":d.quiet?L"低动效节能":
+    !app.display.rc&&d.backend!=2?(app.display.softwareGL?L"软件设备，自动使用 GDI":L"D41 图形不可用，已使用 GDI"):
+    !p.automatic?L"手动画质优先":p.g.step?L"持续负载，已调整":p.g.calibrated?L"自动监测中":L"关闭面板后继续采样";
+  line(5,L"状态",state);
+  chip(242,675,554,155,41,L"重新检测",false);
+  chip(243,846,554,155,41,L"导出诊断",false);
+  chip(240,1017,554,188,41,L"画质与帧率   D",true);
+  text(675,623,L"4K 分层素材按档加载，手动超采样会增加负担",14,s.sub);
+  rule(234,651,972);
+  text(234,690,L"读数取自打开前的场景，面板期间暂停自动判断",15,s.sub);
+  chip(244,930,669,130,42,L"恢复默认",false);
+  chip(245,1076,669,130,42,L"返回显示",true);
+ }
  void secondary(){
   const wchar_t* title[]={L"显示与性能",L"常规设置",L"关于六月之约",L"天文数据"};
   text(234,207,title[page-4],28,s.ink,0,2,1);rule(234,240,972);
   photo(234,273,386,217);
   text(235,526,page==4?(app.display.rc?(app.display.softwareGL?L"OpenGL · 软件设备":L"OpenGL · 分层合成"):L"GDI　·　软件兼容路径"):L"琉璃窗语　·　风铃",20,s.ink,0,2);
   text(235,567,page==4?format(L"窗口 %d × %d　　缩放 %u%%",app.w,app.h,app.dpi()*100/96):L"上海　·　东八区　　离线计算",16,s.sub);
-  if(page==4)chip(240,477,593,143,41,L"桌面  D",false);
+  if(page==4)chip(241,468,593,153,41,L"画质   F9",false);
   if(page==4)chip(Sample,234,593,221,41,app.stats.active?L"采样中…":L"采样性能 30 秒　 F8",false,g_display);
   else text(235,610,L"试映只影响教室光影与挂钟",15,s.sub);
   const wchar_t *d[]={L"动画帧率",L"全屏显示",L"精细玻璃",L"界面动效",L"启动时全屏"};
@@ -364,7 +399,7 @@ struct Panel:Canvas {
    }else toggle(page==4?keys[i-1]:other[i-1],1159,y,(page==4?v:vv)[i-1]);
    if(i!=4)rule(680,y+38,525);
   }
-  foot(page==4?L"低配置电脑可选 15 帧并关闭精细玻璃":L"自动主题跟随上海太阳高度，试映时跟随试映时刻");
+  foot(page==4?L"D 桌面与画质选项　·　F9 查看性能":L"自动主题跟随上海太阳高度，试映时跟随试映时刻");
  }
  void details(){
   arch(244,205);
@@ -372,7 +407,7 @@ struct Panel:Canvas {
    sprite(4,698,221,76,76);
    text(795,245,L"六月之约",30,s.ink,0,2,2);
    text(797,281,L"JUNE PROMISE",13,s.sub,0,0,2);
-   text(698,340,L"琉璃窗语　 /　风铃　　v0.6.4-preview",18,s.accent);
+   text(698,340,L"琉璃窗语　 /　风铃　　v0.6.5-preview",18,s.accent);
    rule(698,377,500);
    const wchar_t* lines[]={L"S　中考倒计时　　　  T　时间与光影",L"F7　天文数据　　　　R　恢复实时",L"1 / 2 / 3　元旦、春季、夏至巡游",L"空格　暂停动画　　　F11　全屏",L"Esc　取消修改并返回　　右键　菜单"};
    for(int i=0;i<5;i++)text(699,418+42*i,lines[i],16.5,s.ink);
@@ -435,7 +470,7 @@ struct Panel:Canvas {
     for(size_t i=0;i<pixels.size();i++)pixels[i]=Scaler::lerp(background[i],0x121a35,tint);
     header();
     if(app.pref.motion)delta+=5*(1-ease((t-changed)/.175));
-    if(page==1)board();else if(page==2)timePage();else if(page==3)environment();else if(page==9)conditions();else if(page<=5)secondary();else details();
+    if(page==1)board();else if(page==2)timePage();else if(page==3)environment();else if(page==9)conditions();else if(page==10)performance();else if(page<=5)secondary();else details();
     if(calMode){
      hits.clear();glass(681,322,360,275,17,s.frost,s.shine,.986);
      calendar(692,334,true);
