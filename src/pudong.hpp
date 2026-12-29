@@ -21,7 +21,7 @@ struct Atmosphere:Stage{
  const uint8_t* reuse=nullptr;
  // The only writes after the light pass are the clock and the pane.
  void invalidate(){reuse=nullptr;}
- meteo::Blend field;
+ meteo::Playback field;
  // Accumulate in double so a 30 Hz step still advances the canopy after weeks.
  double elapsed=0,paintTime=-10,air=0;
  bool open=true,water=true,flash=false;
@@ -66,8 +66,15 @@ struct Atmosphere:Stage{
    m.albedo=c*ao;
   }
  }
- Sky frame(Film&f,Bytes&out,double utc,int bearing,int lamps,meteo::Sample target,float dt,float tau=22){
-  elapsed+=dt;field.update(target,dt,tau);auto& w=field.v;
+ Sky frame(Film&f,Bytes&out,double utc,int bearing,int lamps,meteo::Sample target,float dt,float tau=22,
+           int channel=meteo::Grid,float seconds=-1){
+  elapsed+=dt;
+  bool moving=field.transition();
+  bool changedSource=field.advance({target,channel},dt,seconds<0?dt:seconds,tau);
+  if(changedSource)pane.resetWeather(true);
+  bool settled=(moving||changedSource)&&!field.transition();
+  if(settled){needLamp=false;last=-1e14;}
+  auto& w=field.v;
   Sky s(utc,bearing,lamps,horizon);
   float snow=sat(w.snow*.45f),rain=sat(w.rain*.25f);
   float haze=sat(1-w.vis/5100);
@@ -85,7 +92,7 @@ struct Atmosphere:Stage{
   {
    float goal=lamps?s.lamp:std::max(s.lamp,needLamp?s.light*sm(.48f,.97f,dark):0.f);
    if(level<0||std::abs(utc-last)>3600)level=goal;
-   float response=std::abs(utc-last)>4?.16f:1.8f;
+   float response=std::abs(utc-last)>4?.16f:field.transition()?.42f:1.8f;
    level+=(goal-level)*(1-expf(-dt/response));
    s.lamp=level;
   }
@@ -172,7 +179,8 @@ struct Atmosphere:Stage{
       C canopy=v*mix(C{.89f,.74f,.77f},C{.78f,.93f,.91f},key.season)*key.hemi;
       C glass=mix(canopy,mix(key.upper,key.lower,.73f),air*.91f);
       C grey=mix(C{32,46,69},C{161,178,188},key.light);
-      c=mix(glass,grey,cloud*(.45f+.55f*air))+C{19,12,6}*bulbs;
+      grey=mix(grey,C{28,35,46},key.deep);
+      c=mix(glass,grey,cloud*(.45f+.55f*air))+C{19,12,6}*bulbs+C{22,15,7}*(bulbs*key.deep);
      }
      if(paint[i].mat==Board)c=c*(1-safe*std::max(0.f,1.f-93.f/std::max(1.f,c.g)));
      write(dest,c);
@@ -231,7 +239,7 @@ struct Atmosphere:Stage{
    }
   }
   meter::mark(4);
-  pane.draw(out,s,w,dt,elapsed,field.wet,field.cover,force,open,water,bearing,pair);
+  pane.draw(out,s,w,dt,elapsed,field.wet,field.cover,force,open,water,bearing,pair,field.fade(),target.rain);
   meter::mark(5);
   hands(out,utc,s);
   return s;

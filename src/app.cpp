@@ -119,24 +119,18 @@ struct App{
  int trial=0;bool offline=false;
  void synchronize(bool refresh=false){
   sun::lat=weather.place.lat/1e5;sun::lon=weather.place.lon/1e5;
-  if(scene){
-   scene->last=-1e14;
-   if(!(activePoint==weather.place)){
+  if(scene&&!(activePoint==weather.place)){
+    scene->last=-1e14;
     scene->field={};scene->needLamp=false;scene->level=-1;
-    scene->pane.drops.clear();
-    std::fill(scene->pane.dew.begin(),scene->pane.dew.end(),0);
-   }
+    scene->pane.resetWeather(false);
   }
   activePoint=weather.place;
   auto config=weather;
   if(offline)config.live=0;
   station.set(config,refresh);
  }
- meteo::Sample current(){
-  if(trial)return meteo::trial(trial);
-  if(previewDate||offline)return {};
-  auto data=station.get().sample;
-  return weather.live&&data.fresh(time(nullptr))?data:meteo::Sample{};
+ meteo::Input current(){
+  return meteo::select(trial,previewDate,!offline&&weather.live,station.get().sample,time(nullptr));
  }
  wstring directory,config;
  WINDOWPLACEMENT placement{sizeof(WINDOWPLACEMENT),0,0,{},{},{}};
@@ -152,11 +146,11 @@ struct App{
   double h=fixedHour>=0?fixedHour:sun::cycle(4+(t-previewStart)*.2,24.);
   return double(dateSerial(previewDate))*86400.-sun::zoneSeconds+3600.*h;
  }
- void restoreLive(){
+ void restoreLive(bool enable=true){
   trial=0;
-  if(!offline)weather.live=1;
+  if(enable&&!offline)weather.live=1;
   switchScene(0);
-  synchronize(true);
+  synchronize(!offline&&weather.live&&station.get().needsRefresh(time(nullptr)));
  }
  void switchScene(int date,double hour=-1){
   previewStart=paused?stopTime:now();previewDate=date;fixedHour=hour;
@@ -276,14 +270,16 @@ struct App{
   bool hadGL=desktopFrame&&target.rc;
   bool panel=panelActive()&&!desk.child;
   scene->backend(target.current()&&!panel);
+  const auto weatherFrame=current();
   if(snapshot){
    FILE* raw=_wfopen(L"snapshot.bgra",L"wb");
    if(!raw){exitCode=6;quit=true;return;}
    fclose(raw);
-   for(int n=0;n<60;n++)scene->frame(*film,picture,utc,bearing,lamps,current(),.1f);
+   for(int n=0;n<60;n++)scene->frame(*film,picture,utc,bearing,lamps,weatherFrame.sample,.1f,22,weatherFrame.channel);
    dt=1.f/30;
   }
-  auto sky=scene->frame(*film,picture,utc,bearing,lamps,current(),dt,trial?1.65f:22.f);
+  auto sky=scene->frame(*film,picture,utc,bearing,lamps,weatherFrame.sample,dt,22,
+                        weatherFrame.channel,paused?4.f:float(std::max(0.,t-lastDraw)));
   float opacity=std::min(1.f,.79f+.21f*sky.light+.11f*sky.lamp);
   float a=std::clamp(float((t-transition)/.8),0.f,1.f);
   a=a*a*(3-2*a);
@@ -329,7 +325,7 @@ struct App{
     }
     if(!ok||!SwapBuffers(target.dc)){
      target.dropGL();scene->backend(false);
-     sky=scene->frame(*film,picture,utc,bearing,lamps,current(),0);
+     sky=scene->frame(*film,picture,utc,bearing,lamps,weatherFrame.sample,0,22,weatherFrame.channel);
      finish.refresh=true;redraw=true;compose(false);
     }
    }

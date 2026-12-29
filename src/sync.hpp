@@ -10,7 +10,7 @@ struct Internet{
  ~Internet(){if(h)WinHttpCloseHandle(h);}
 };
 inline std::string fetch(Point p){
- Internet client{WinHttpOpen(L"JunePromise/0.6.3.1 (personal desktop)",WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,nullptr,nullptr,0)};
+ Internet client{WinHttpOpen(L"JunePromise/0.6.3.2 (personal desktop)",WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,nullptr,nullptr,0)};
  if(!client.h)return {};
  WinHttpSetTimeouts(client.h,3500,4000,4000,5000);
  Internet server{WinHttpConnect(client.h,L"api.open-meteo.com",443,0)};
@@ -31,7 +31,12 @@ inline std::string fetch(Point p){
 struct Settings{
  Point place;int live=1,drops=1,flash=0,power=100,open=1;
 };
-struct Report{Sample sample;int state=0;bool cached=false;};
+struct Report{
+ Sample sample;int state=0;bool cached=false;
+ bool needsRefresh(long long now)const{
+  return state!=1&&(cached||!sample.fresh(now)||now-sample.fetched>=pollSeconds(sample,sample));
+ }
+};
 struct Station{
  std::wstring root;
  std::mutex lock;std::condition_variable signal;
@@ -53,7 +58,7 @@ struct Station{
   {std::lock_guard<std::mutex> hold(lock);stop=true;signal.notify_one();}
   if(worker.joinable())worker.join();
  }
- void loop(){
+ void loop(std::string (*request)(Point)=fetch){
   std::unique_lock<std::mutex> hold(lock);
   auto next=std::chrono::steady_clock::now(),limit=next;
   int retry=30;
@@ -64,9 +69,9 @@ struct Station{
    wake=false;
    if(!config.live){report.state=0;next=steady_clock::now()+hours(1);continue;}
    auto point=config.place;
-   if(steady_clock::now()<limit){next=limit;continue;}
+   // The network rate limit must never delay a local cache hit.
    auto id=point.id();auto file=root+L"\\grid-"+std::wstring(id.begin(),id.end())+L".json";
-   bool readCache=report.sample.valid==0;report.state=1;
+   bool readCache=!report.sample.fresh(time(nullptr));report.state=1;
    hold.unlock();
    if(readCache){
     if(auto f=_wfopen(file.c_str(),L"rb")){
@@ -77,15 +82,16 @@ struct Station{
      if(ok==1&&parse(std::string(b,len),now,w)){
       w.fetched=fetched;
       hold.lock();
-      if(config.place==point&&w.fresh(now)){report.sample=w;report.cached=true;}
+      if(config.live&&config.place==point&&w.fresh(now)){report.sample=w;report.cached=true;}
       hold.unlock();
      }
     }
    }
    hold.lock();
    if(stop||!config.live||!(config.place==point))continue;
+   if(steady_clock::now()<limit){next=limit;continue;}
    hold.unlock();
-   auto body=fetch(point);Sample data;
+   auto body=request(point);Sample data;
    bool good=parse(body,time(nullptr),data);
    if(good){
     auto tmp=file+L".tmp";

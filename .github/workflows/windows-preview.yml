@@ -56,6 +56,8 @@ jobs:
             bash build.sh
             bash pudong/check.sh
             bash p531/build-test.sh
+            bash p532/test.sh
+            cp pudong/evidence/current.json build/
             if [[ -n "${EXPECTED_EXE_SHA256:-}" ]]; then
               printf '%s  %s\n' "$EXPECTED_EXE_SHA256" portable/JunePromise.exe | sha256sum -c -
             fi
@@ -82,7 +84,10 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: desktop-fixture
-          path: release-source/build/DesktopTest.exe
+          path: |
+            release-source/build/DesktopTest.exe
+            release-source/build/WeatherTest.exe
+            release-source/build/current.json
           if-no-files-found: error
 
   smoke:
@@ -106,6 +111,13 @@ jobs:
         run: |
           & .\fixture\DesktopTest.exe
           if ($LASTEXITCODE -ne 0) { throw "Desktop fixture failed" }
+      - name: Check weather restoration on Win32 windows and a synthetic WorkerW
+        shell: pwsh
+        timeout-minutes: 4
+        run: |
+          Set-Location fixture
+          & .\WeatherTest.exe
+          if ($LASTEXITCODE -ne 0) { throw "Weather fixture failed" }
       - name: Boot the packaged executable offline on Windows Server
         shell: pwsh
         run: |

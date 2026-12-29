@@ -43,6 +43,27 @@ int main(){
  Sample observed;
  assert(parse(std::string(std::istreambuf_iterator<char>(live),{}),1798458487,observed));
  assert(observed.code==0&&observed.vis==19200&&observed.rain==0);
+ // Distinguish switching source from weather evolution on the same grid.
+ Playback session;
+ session.advance({trial(5),5},.1f,.1f,22);
+ for(int i=0;i<600;i++)session.advance({trial(5),5},.1f,.1f,22);
+ assert(session.cover>.95f);
+ Sample shower=observed;shower.rain=3;
+ for(int i=0;i<120;i++)session.advance({shower,Grid},1.f/30,1.f/30,22);
+ assert(!session.transition()&&session.cover==0&&session.wet>0&&session.v.rain==3);
+ session.advance({observed,Grid},.1f,.1f,22);
+ assert(session.v.rain>2.9f&&session.v.rain<3&&session.wet>0);
+ for(int id=1;id<=9;id++){
+  session.advance({trial(id),id},.1f,2,22);
+  assert(session.advance({observed,Grid},.1f,3.99f,22)&&session.transition());
+  session.advance({observed,Grid},.01f,.01f,22);
+  assert(!session.transition()&&session.v.rain==0&&session.v.snow==0&&session.v.storm==0);
+  assert(session.v.vis==observed.vis&&session.v.cloud==observed.cloud&&!session.wet&&!session.cover);
+ }
+ assert(meteo::select(0,false,true,a,now+2800).channel==Astronomy);
+ assert(meteo::select(0,true,true,a,now).channel==Astronomy);
+ assert(meteo::select(0,false,true,a,now).channel==Grid);
+ std::cout<<"Playback, snow to wet grid, same-grid smoothing and 9 dry recoveries passed\n";
  Blend field;field.update(trial(1),.03);field.update(trial(4),1);assert(field.v.rain>0&&field.v.rain<1);
  for(int i=0;i<150;i++)field.update(trial(4),1);
  assert(field.wet>.9);field.update(trial(1),1);assert(field.wet>.8);

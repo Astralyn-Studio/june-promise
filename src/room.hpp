@@ -32,7 +32,7 @@ inline float noise(float x,float y){
 }
 inline float bell(float x,float y){return expf(-x*x-y*y);}
 struct Sky {
- float alt,day,light,rose,gold,night,dusk,stars,lamp,orientation,penetration=0,along=0,down=0,direct=0,season;
+ float alt,day,light,rose,gold,night,deep,dusk,stars,lamp,orientation,penetration=0,along=0,down=0,direct=0,season;
  C upper,lower,cloudTop,cloudBase,tint,room,beam,hemi;
  Sky(double utc,float bearing,int lamps,float horizon=0){
   auto s=sun::position(utc);alt=s.alt;dusk=sm(-.5f,.5f,float(s.ha));
@@ -66,6 +66,14 @@ struct Sky {
   cloudBase=mix(C{25,42,94},C{123,99,188},sm(-18,-5,alt));
   cloudBase=mix(cloudBase,C{241,148,163},sm(-6,4,alt));cloudBase=mix(cloudBase,C{174,209,255},day);
   hemi=mix(C{.23f,.33f,.59f},C{1,1,1},light)+C{.2f,.04f,-.09f}*gold;
+  // Only exterior radiance changes after blue hour. Interior illumination
+  // and the astronomical day/night schedule stay independent.
+  deep=sm(-6,-18,alt);
+  upper=mix(upper,C{11,17,30},deep);
+  lower=mix(lower,C{40,51,69},deep);
+  cloudTop=mix(cloudTop,C{47,57,72},deep);
+  cloudBase=mix(cloudBase,C{21,29,46},deep);
+  hemi=mix(hemi,C{.166f,.212f,.284f},deep);
   tint=mix(C{251,172,205},C{255,121,91},dusk);
   room=mix(C{.135f,.189f,.359f},C{.366f,.401f,.638f},sm(-18,-4,alt));
   room=mix(room,C{.79f,.75f,.84f},sm(-4,8,alt));

@@ -1,3 +1,11 @@
+# 六月之约 · 光候归真 v0.6.3.2-hotfix
+
+Windows x64 预发布。解压后运行 JunePromise.exe。按 W 试映，点自动返回上海时间及当前天气源。R 可开启天气同步并退出试映，离线启动保持离线。按 D 设置动态壁纸。Windows 10/11 实机待验收。
+
+[Windows x64](https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.3.2-hotfix/JunePromise-P5-x64.zip) · [SHA-256](https://github.com/Astralyn-Studio/june-promise/releases/download/v0.6.3.2-hotfix/SHA256SUMS.txt) · [验证报告](p532/REPORT.md) · [现场指南](p5/WINDOWS.md)
+
+## 历史版本
+
 # 六月之约 · 稳驻桌面 v0.6.3.1-hotfix
 
 Windows x64 预发布热修复，优先处理 Windows 10 从预览进入壁纸时失败的问题。完整解压后运行 JunePromise.exe，按 D 选择设为桌面壁纸。若回退，请记录 D 编号，按 D 导出诊断或运行 Diagnostics.cmd。再次双击 EXE 可找回预览。无需管理员权限。原设备仍需复测。

@@ -44,7 +44,9 @@ struct Finish {
   const auto& pane=stage.pane;
   float sx=W/float(w),sy=H/float(h);
   float gloss=.34f+.59f*s.light+.17f*s.lamp;
-  for(auto drop:pane.drops){
+  C sparkle=mix(C{204,229,250},C{255,220,165},s.deep*s.lamp);
+  auto layer=[&](const std::vector<Drop>& drops,float alpha){
+  for(auto drop:drops){
    float rx=drop.r,ry=rx*(1.09f+.55f*sm(4,85,drop.v));
    float luster=gloss*(.84f+.16f*sinf(drop.x));
    float slant=.09f*sinf(drop.x);
@@ -63,11 +65,14 @@ struct Finish {
     float lip=sm(.46f,.99f,d);
     float glint=sm(.106f,.008f,(a+.31f)*(a+.31f)+(b+.49f)*(b+.49f));
     float arc=sm(.4f,.8f,b)*sm(1.1f,.67f,d);
-    C color=lens*(.78f+.16f*b-.28f*lip)+C{204,229,250}*((glint+.49f*arc+.07f)*luster);
+    C color=lens*(.78f+.16f*b-.28f*lip)+sparkle*((glint+.49f*arc+.07f)*luster);
     float mask=sat((1.09f-d)*rx*.74f/sx)*sm(.45f,1.1f,rx);
-    write(pixel,mix(read(pixel),color,mask));
+    write(pixel,mix(read(pixel),color,mask*alpha));
    }
   }
+  };
+  if(pane.residue>0)layer(pane.fadingDrops,pane.residue);
+  layer(pane.drops,1.f);
  }
  static void cloth(const Film& f,const Glazing& pane,Bytes& dest,int w,int h,JunePair& pair){
   if(f.cloth.empty())return;

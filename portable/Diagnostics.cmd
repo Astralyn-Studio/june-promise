@@ -3,7 +3,7 @@ setlocal
 set "base=%LOCALAPPDATA%\JunePromise-Pudong"
 set "report=%TEMP%\JunePromise-Desktop-%RANDOM%-%RANDOM%.txt"
 (
- echo June Promise v0.6.3.1-hotfix - local desktop diagnostics only
+ echo June Promise v0.6.3.2-hotfix - local desktop diagnostics only
  ver
  reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion" /v DisplayVersion
  reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion" /v CurrentBuild

@@ -34,9 +34,9 @@ struct Panel:Canvas {
  wstring info,typed;
  U fg=0,paper=0,detail=0;
  Options committed;Preferences prefs;int savedLight=0,savedWindow=180,savedHorizon=0;
- meteo::Settings prevWeather; int prevTrial=0;
- void snapshot(){prevWeather=app.weather;prevTrial=app.trial;committed=app.opt;prefs=app.pref;savedLight=app.lamps;savedWindow=app.bearing;savedHorizon=app.horizon;touched=false;}
- void cancel(){if(touched){app.weather=prevWeather;app.trial=prevTrial;app.synchronize();app.opt=committed;app.pref=prefs;app.lamps=savedLight;app.bearing=savedWindow;app.horizon=savedHorizon;app.calendar(true);touched=false;}}
+ meteo::Settings prevWeather;
+ void snapshot(){prevWeather=app.weather;committed=app.opt;prefs=app.pref;savedLight=app.lamps;savedWindow=app.bearing;savedHorizon=app.horizon;touched=false;}
+ void cancel(){if(touched){app.weather=prevWeather;app.synchronize();app.opt=committed;app.pref=prefs;app.lamps=savedLight;app.bearing=savedWindow;app.horizon=savedHorizon;app.calendar(true);touched=false;}}
  void say(wstring msg){info=msg;since=now();app.dirty=true;}
  void persist(){
   if(app.save(app.opt)){snapshot();say(L"设置已保存");}
@@ -372,7 +372,7 @@ struct Panel:Canvas {
    sprite(4,698,221,76,76);
    text(795,245,L"六月之约",30,s.ink,0,2,2);
    text(797,281,L"JUNE PROMISE",13,s.sub,0,0,2);
-   text(698,340,L"琉璃窗语　 /　风铃　　v0.6.3.1-hotfix",18,s.accent);
+   text(698,340,L"琉璃窗语　 /　风铃　　v0.6.3.2-hotfix",18,s.accent);
    rule(698,377,500);
    const wchar_t* lines[]={L"S　中考倒计时　　　  T　时间与光影",L"F7　天文数据　　　　R　恢复实时",L"1 / 2 / 3　元旦、春季、夏至巡游",L"空格　暂停动画　　　F11　全屏",L"Esc　取消修改并返回　　右键　菜单"};
    for(int i=0;i<5;i++)text(699,418+42*i,lines[i],16.5,s.ink);

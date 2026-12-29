@@ -104,14 +104,57 @@ struct Blend {
  Sample v;float wet=0,cover=0;bool ready=false;
  void update(Sample b,float dt,float tau=24){
   if(!ready){v=b;ready=true;}
-  float k=1-expf(-dt/tau);
+  approach(b,1-expf(-dt/tau));
+  deposit(dt);
+ }
+ void approach(const Sample& b,float k){
+  v.code=b.code;v.valid=b.valid;v.fetched=b.fetched;v.gridLat=b.gridLat;v.gridLon=b.gridLon;
   auto follow=[k](float& a,float t){a+=k*(t-a);};
   follow(v.cloud,b.cloud);follow(v.wind,b.wind);follow(v.rain,b.rain);follow(v.snow,b.snow);
   follow(v.temp,b.temp);follow(v.rh,b.rh);follow(v.gust,b.gust);follow(v.storm,b.storm);
   v.dir+=k*std::remainder(b.dir-v.dir,360.f);
   v.vis=expf(logf(std::max(v.vis,20.f))*(1-k)+logf(std::max(20.f,b.vis))*k);
+ }
+ void deposit(float dt){
   wet=std::clamp(wet+dt*(std::min(v.rain,8.f)*.048f-.014f),0.f,1.f);
   cover=std::clamp(cover+dt*((v.snow>.01&&v.temp<1?v.snow*.009f:0)-.001f-.005f*std::max(0.f,v.temp)),0.f,1.f);
  }
+};
+// Zero is the live grid (network and cache share a channel). A date
+// without an explicit trial uses astronomy only, never today's weather.
+constexpr int Grid=0, Astronomy=-1;
+struct Input {Sample sample;int channel;};
+inline Input select(int trialId,bool date,bool enabled,const Sample& data,long long now){
+ if(trialId)return {trial(trialId),trialId};
+ if(!date&&enabled&&data.fresh(now))return {data,Grid};
+ return {{},Astronomy};
+}
+struct Playback:Blend {
+ int channel=Astronomy;
+ Blend from,to;
+ float progress=1;
+ bool transition()const{return progress<1;}
+ // The outgoing picture is read-only. Only destination precipitation can
+ // build new deposits. Repeated input starts at the current visible mixture.
+ bool advance(Input input,float dt,float seconds,float tau){
+  bool change=ready&&input.channel!=channel;
+  if(change){
+   from=*this;to={};progress=0;
+  }
+  channel=input.channel;
+  if(!transition()){update(input.sample,dt,tau);return false;}
+  to.v=input.sample;to.ready=true;to.deposit(dt);
+  progress=std::min(1.f,progress+seconds/(channel>0?2.f:4.f));
+  if(progress>=.99999f){
+   progress=1;static_cast<Blend&>(*this)=to;from=to={};
+  }else{
+   float k=fade();
+   v=from.v;approach(to.v,k);
+   wet=from.wet*(1-k)+to.wet*k;
+   cover=from.cover*(1-k)+to.cover*k;
+  }
+  return change;
+ }
+ float fade()const{return progress*progress*(3-2*progress);}
 };
 }

@@ -27,7 +27,20 @@ struct Glazing{
  std::vector<float> reflection=std::vector<float>(GW*GH);
  std::vector<float> edgeBlend=std::vector<float>(GW*GH);
  std::vector<float> veil,dew;
- std::vector<Drop> drops;
+ std::vector<Drop> drops,fadingDrops;
+ std::vector<float> fadingDew;
+ float residue=0;
+ void resetWeather(bool fade){
+  fadingDrops.clear();fadingDew.clear();
+  if(fade){
+   fadingDrops.swap(drops);
+   if(std::any_of(dew.begin(),dew.end(),[](float a){return a>0;}))fadingDew=dew;
+  }
+  drops.clear();credit=0;merges=0;residue=fade?1:0;
+  std::fill(dew.begin(),dew.end(),0);
+  seed=48721;
+  for(auto& q:fall)q={rnd()*310,rnd()*570,rnd(),rnd()*6.28f};
+ }
  float credit=0,sway=0,speed=0;
  double phase=0;
  bool particles=true;
@@ -69,7 +82,9 @@ struct Glazing{
    veil[i]=zone*sm(.07f,.21f,raw)*std::min(.96f,raw);
   }
  }
- void draw(Bytes& out,const Sky&s,const meteo::Sample&m,float dt,float t,float wet,float snowDepth,float force,bool open,bool water,int bearing,JunePair& pair){
+ void draw(Bytes& out,const Sky&s,const meteo::Sample&m,float dt,float t,float wet,float snowDepth,float force,bool open,bool water,int bearing,JunePair& pair,float fade=1,float destinationRain=0){
+  residue=water?1-fade:0;
+  if(!residue){fadingDrops.clear();fadingDew.clear();}
   float cross=sinf((m.dir-bearing)*sun::rad);
   float push=force*(open?1.f:.12f)*(.16f+.102f*m.wind+.061f*std::max(0.f,m.gust-m.wind));
   breeze+=(std::min(2.f,push)-breeze)*(1-expf(-dt*2.4f));
@@ -85,9 +100,14 @@ struct Glazing{
   float bank=sm(1750,370,m.vis)*(1-storm);
   C mist=mix(C{31,43,71},C{192,208,219},s.light)+C{26,23,17}*snow;
   mist=mist*(1-.38f*storm-.1f*drizzle)+C{37,30,23}*bank;
+  mist=mix(mist,C{36,44,55}*(1-.27f*storm)+C{25,21,15}*bank+C{12,14,16}*snow,s.deep);
   C curtain=mix(C{110,145,219},C{240,243,255},s.light)+C{49,0,-66}*(s.gold*(1-thick))+C{11,6,1}*s.lamp;
+  // Gauze receives both transmitted skylight and light reflected from
+  // the fittings. Keep a softer neutral fabric when the room is unoccupied.
+  curtain=mix(curtain,mix(C{70,86,113},C{218,194,159},s.lamp),s.deep);
   fabric=curtain*(1-.20f*storm-.055f*thick)+C{24,16,6}*s.direct;
-  const C paneTint=mix(C{104,140,175},C{233,239,250},s.light);
+  const C paneTint=mix(mix(C{104,140,175},C{233,239,250},s.light),
+                       mix(C{72,87,107},C{208,167,108},s.lamp),s.deep);
   float waveX[GW],waveY[GH];
   for(int x=0;x<GW;x++)waveX[x]=1.16f*sinf(.043f*x+t*.93f)+.63f*cosf(.069f*x-t*1.65f);
   float strength=std::min(3.6f,m.wind*.31f)*force;
@@ -118,6 +138,23 @@ struct Glazing{
      C original=read(&out[4*j]);
      float edge=edgeBlend[i];if(edge==0)continue;
      C local=clean*mix(s.room,s.hemi,sm(338,290,x)*sm(568,534,y))+C{36,29,19}*s.lamp;
+     if(s.deep>0){
+      // Relight the clean mullions and sill without the baked-in blue
+      // daylight. Feather into the room pass outside the reveal.
+      float value=.25f*clean.r+.60f*clean.g+.15f*clean.b;
+      C neutral=mix(clean,C{value,value,value},.74f);
+      float rim=sm(490,540,y)*.12f+sm(170,320,x)*.09f;
+      C cool=neutral*C{.19f,.226f,.303f}+C{5,7,11};
+      C warm=neutral*C{.69f,.58f,.47f}*(.84f+rim)+C{16,15,12};
+      C trim=mix(cool,warm,s.lamp);
+      // The dry mask is wider than the actual moving sash. In the
+      // overcast part of the painted sky its boundary must not widen.
+      if(y>238&&y<508&&((x>=258&&x<260)||(x>271&&x<=272))){
+       C outside=y<345?mix(skyColor,mist,thick):clean*s.hemi;
+       trim=mix(trim,outside,x==259?.70f:1.f);
+      }
+      local=mix(local,trim,s.deep);
+     }
      write(&out[4*j],mix(original,local,edge));
     }
     continue;
@@ -153,8 +190,15 @@ struct Glazing{
      c=c*(1-.18f*wet-.16f*thick);
     }
     c=c*s.hemi+C{39,13,2}*(s.gold*(1-thick));
-    if(y>401&&y<466&&x>=170&&c.b>c.r&&c.b<110&&hash(x/11,y/13)>.72f)
-     c=mix(c,C{255,187,87},s.night*.87f);
+    // Individual recessed windows in the distant building, not square
+    // noise cells on the landscape. Fade at jambs and through foliage.
+    if(s.night>0&&campus&&!leafEdge[i]){
+     float row=y+.04f*(x-200);
+     int floor=row<427?0:1;
+     float u=(x-168)/18.f;
+     float a=box(row,411+20*floor,419+20*floor,1.6f)*box(u-int(u),.19f,.73f,.10f);
+     if(hash(int(u),floor+56)>.54f)c=mix(c,C{224,166,98},a*s.night*.67f);
+    }
     if(snowDepth>0&&leafEdge[i]&&y>2&&!leafEdge[i-2*GW])c=mix(c,mist,snowDepth);
    }
    // Beer-Lambert approximation with a longer path to distant buildings.
@@ -168,6 +212,10 @@ struct Glazing{
    // Shallow Fresnel wash and a slanting reflection of the upper reveal.
    if(!open||x<273||y<237){
     float glint=reflection[i];
+    if(s.deep>0){
+     float edge=sm(253,299,x)+sm(489,538,y);
+     c=c+C{15,10,5}*((.29f+edge*.58f)*s.deep*s.lamp);
+    }
     c=mix(c,paneTint,.018f+.024f*wet+glint*(.035f+.055f*s.lamp));
    }
    if(s.stars>.01f&&sky[i]&&hash(x,y)>.9991f)c=c+C{122,128,135}*(s.stars*(1-m.cloud));
@@ -198,7 +246,9 @@ struct Glazing{
   }
   if(!water){drops.clear();credit=0;}
   if(open)for(int y=237;y<GH;y++)for(int x=273;x<300;x++)dew[y*GW+x]=0;
-  if(water)credit+=dt*(10*density+47*std::min(1.f,m.rain/13));
+  // A retiring storm may still be visible, but it cannot deposit water
+  // into the new channel. The old film is sampled read-only until fade=1.
+  if(water&&(fade==1||destinationRain>0))credit+=dt*fade*(10*density+47*std::min(1.f,m.rain/13));
   while(credit>=1){
    credit--;int x=22+int(273*rnd()),y=36+int(491*rnd());
    if(drops.size()<265&&paneWet(x,y,open))drops.push_back({float(x),float(y),.74f+(1.48f+1.11f*storm)*rnd()});
@@ -233,6 +283,7 @@ struct Glazing{
    twist[y]=depth*(curl-sway+.23f*breeze*sinf(phase*.71f-y*.017f));
    for(int x=0;x<GW;x++){
     int i=y*GW+x;
+    if(!fadingDew.empty()&&fadingDew[i]>0&&paneWet(x,y,open))put(x,y,paneTint,.26f*residue*fadingDew[i]);
     if(dew[i]>0){if(water&&paneWet(x,y,open))put(x,y,paneTint,.26f*dew[i]);
      dew[i]=water?std::max(0.f,dew[i]-dt*(.10f+.09f*(1-wet))):0;}
     if(nativeCloth)continue;
