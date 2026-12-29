@@ -1,5 +1,7 @@
 # P5.3.1 稳驻桌面 · 热修复断点
 
+GitHub 已预发布 v0.6.3.1-hotfix，标签 436ee62，发行配置 e310c04。Windows Server 模拟宿主、离线启动及远程下载核对通过。Gitee 已同步标签，发布作业待密钥。
+
 从 dev/p5-render-performance 的 44a531e 分出 fix/windows-desktop-compatibility。保留 v0.6.3-preview 和全部旧分支。先读 [修复报告](p531/REPORT.md) 与 [Windows 现场验收](p5/WINDOWS.md)。挂载逻辑见 src/desktop.hpp、src/desktop_menu.inc，恢复与电源消息见 src/app.cpp。若继续遇到问题，先取得 D 编号和用户同意分享的诊断报告，不能根据 Wine 的布局推断教室电脑根因。
 
 # P5.3 · 发行断点

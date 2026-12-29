@@ -1,0 +1,15 @@
+smoke	Set up job	2026-12-29T11:32:49.4304871Z Microsoft Windows Server 2022
+smoke	Exercise synthetic Win32 desktop hierarchies (not Explorer)	2026-12-29T11:32:53.8233103Z PASS no shell, missing DefView, bounded 052c variants
+smoke	Exercise synthetic Win32 desktop hierarchies (not Explorer)	2026-12-29T11:32:54.3692333Z PASS owned WorkerW, small/hidden candidates, no list control, tray recovery, input transparency
+smoke	Exercise synthetic Win32 desktop hierarchies (not Explorer)	2026-12-29T11:32:54.3699600Z PASS wrong z-order rejected, 2px limit, negative coordinates, clean detach
+smoke	Exercise synthetic Win32 desktop hierarchies (not Explorer)	2026-12-29T11:32:54.3751167Z PASS lower Progman fallback
+smoke	Exercise synthetic Win32 desktop hierarchies (not Explorer)	2026-12-29T11:32:54.3869432Z PASS raised hierarchy, forced GDI, destruction invalidates canvas
+smoke	Exercise synthetic Win32 desktop hierarchies (not Explorer)	2026-12-29T11:32:54.4465013Z PASS replacement shell, 15 remounts and GDI compatibility
+smoke	Exercise synthetic Win32 desktop hierarchies (not Explorer)	2026-12-29T11:32:54.9776685Z PASS forced init fallback and GL request, actual GDI
+smoke	Exercise synthetic Win32 desktop hierarchies (not Explorer)	2026-12-29T11:32:55.2650597Z PASS separate process synthetic host, PID mismatch rejected, clean return
+smoke	Boot the packaged executable offline on Windows Server	2026-12-29T11:33:00.3895551Z Caption     : Microsoft Windows Server 2022 Datacenter
+smoke	Boot the packaged executable offline on Windows Server	2026-12-29T11:33:00.3897429Z --gdi GDI | adapter= | 800x450 | 1920
+smoke	Boot the packaged executable offline on Windows Server	2026-12-29T11:33:01.6389552Z --test-init GDI | adapter= | 800x450 | 1920
+smoke	Boot the packaged executable offline on Windows Server	2026-12-29T11:33:03.3053269Z --test-fallback GDI | adapter= | 800x450 | 1920
+mirror	Verify public previews and backfill missing Gitee attachments	2026-12-29T11:33:45.8196850Z ##[warning]Gitee 只读检查。写入需在仓库 Actions Secrets 设置 GITEE_TOKEN 并运行镜像任务。
+mirror	Verify public previews and backfill missing Gitee attachments	2026-12-29T11:33:52.9936438Z Gitee v0.6.3.1-hotfix 缺少预发行及两个附件

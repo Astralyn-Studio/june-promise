@@ -16,3 +16,12 @@
 1. Debian 13，Node 24、sharp 0.35.5、MinGW-w64 POSIX。执行 bash build.sh、bash pudong/check.sh、bash p531/build-test.sh。测试程序单独编译，不随用户 ZIP 分发。使用自动化测试桌面运行 build/DesktopTest.exe，避免打扰教学。模拟宿主测试会创建临时窗口，使用替代的 Shell 入口及托盘返回值，不向真实 Explorer 发测试请求。
 2. Wine 10 + Xvfb 1920×1080，实测模拟桌面缺失、缺少图标视图、三种请求、具有所有者的 WorkerW、跳过尺寸不符的候选、托盘失败与恢复、输入消息、错误 Z 顺序、负坐标矩形、允许 2 像素但拒绝 4 像素误差、下层 Progman、分层宿主、销毁重建、15 次重复挂载、GDI 及 OpenGL 请求、跨进程模拟宿主和 PID 校验。GL 设备为 llvmpipe 软件渲染。
 3. 真实 Win10/11 的 WorkerW 与图标交互、切换投影仪、多屏 DPI、物理显卡、锁屏和睡眠、Explorer 重启、教学软件输入焦点及持续运行均待现场验收。模拟或 Server 结果不替代这些项目。发生异常时不尝试解除学校的限制，保留普通预览和原版运行目录。
+
+## 发行核对
+
+- [v0.6.3.1-hotfix](https://github.com/Astralyn-Studio/june-promise/releases/tag/v0.6.3.1-hotfix) 以预发布公开，目标 436ee62ea4ce2ed4831493870a8fd1ba37399fc8。[Actions 52511292569](https://github.com/Astralyn-Studio/june-promise/actions/runs/52511292569) 完成构建和校验。Windows Server 2022 通过独立的 Win32 模拟宿主测试及三个离线启动检测，实际记录为 GDI。参见[作业节选](evidence/windows-actions.txt)。Runner 有旧 Node Action 兼容警告，使用 Node 24 成功执行。
+- 重新下载 ZIP 21839301 字节和 SHA256SUMS.txt 89 字节，公开 SHA-256 为 7d518d66ca398eec627e139fc1d5c21b7b37837a4d9a77e777b110f098193af2。19 个条目内容与本地包逐字节一致，中文名、CRC、内层清单与隐私检查通过。EXE SHA-256 为 06c9e19d8ee0e8aaa4b72988378e46e37c70ff622d5b32c0b5f539782b41f8fb。
+- [天气、日期及太阳回归](evidence/regression.txt)通过，固定 2027-06-21 17:30，公开浦东参考点，330° 窗向，1920×1080 GDI 合成，晴天和大雨 BGRA 与 v0.6.3-preview [逐字节相同](evidence/comparison.txt)。专用位置配置单独离线验证，未进入公开包。
+- [Wine 模拟层级](evidence/fixture.txt)与真实 EXE 分开验证。实际 EXE 通过 D 菜单重试后在 Wine 返回 [D10](evidence/fallback.txt)，可再次操作。一次测试中脚本等待 1 秒没定位到窗口，检查发现启动锁早于控制窗口创建。增加有界等待后，从 --wallpaper 启动约 0.65 秒再次打开 EXE，日志依次记录 second-launch 与 preview，第二进程退出码 2，第一进程可按 Q 退出。
+- Gitee 已同步同一目标的 Git 标签。本次 Actions 没有获得 GITEE_TOKEN，镜像作业仅完成只读核对。回读 Gitee 发行列表只有 v0.6.3-preview，没有本次热修复。若补齐 [GitHub Actions Secret](https://github.com/Astralyn-Studio/june-promise/settings/secrets/actions/new)，仅重跑 [mirror 作业](https://github.com/Astralyn-Studio/june-promise/actions/runs/52511292569/job/162458880891)，不会重建程序或覆盖旧版。该热修复流程只补本标签。
+- F11 在 1280×720 和 1920×1080 间往返。双击 Diagnostics.cmd 和 D 菜单导出均生成本机报告。两次自动脚本在记事本打开时未确认 Q 退出；改为关闭报告、重新定位预览窗口并确认焦点，再按 Q 后程序正常退出。请在预览窗口内使用快捷键。

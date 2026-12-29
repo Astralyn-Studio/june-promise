@@ -1,0 +1,7 @@
+second exit 2
+Report generated
+Same BGRA, preset 1
+94046be9ba842733c3efc27dfaeabece1b57a1dc14b87994c60b5b1994bcaf1c  snapshot.bgra
+Same BGRA, preset 4
+eff434c2e70139bf073f683e5a17865e54659191cf78c29f61a392cc4da72a6c  snapshot.bgra
+PASS local profile offline
