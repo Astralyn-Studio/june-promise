@@ -15,3 +15,7 @@
 | veil | 从 p52/veil.svg 衍生的 882×1322 窗纱透射图，覆盖 384×576 的局部光场 |
 
 新增图层由本次开发在原仓库画面上制作，未引入外部图库、字体文件或音乐。源码和原素材遵循各自原有授权，不扩大转授权范围。演示字幕使用系统 Noto CJK，字体不嵌入运行包。
+
+构建后运行 g++ -O3 -pthread -std=c++17 p54/masks.cpp -lzstd -o build/masks && build/masks。生成的 PGM 均可用图像软件直接读取。materials 每 25 灰阶依次对应房间、黑板、墙、木、地砖、门、课桌、玻璃、灯、钢。receiver 为入射候选权重，direct 文件是公开点夏至 17 时 30 分的无遮挡几何通量。sky、glass、landscape、foliage 遮罩以左上角为原点，依据运行时颜色与山脊近似分区，未分离每片树叶或每栋建筑。云、树梢、浮尘、雨丝、水珠及其运动在运行时生成。
+
+原资产沿用 [P5 来源与许可](../p5/ASSETS.md) 和 [原画清单](../art/P4.2a/ASSET_MANIFEST.md)。UI 字体采用 SIL OFL，Zstandard 解码器的许可证随包。Open-Meteo 模式网格和 GeoNames 按 CC BY 4.0 署名。详见 portable 下的说明及许可证。

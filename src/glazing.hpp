@@ -43,7 +43,8 @@ struct Glazing{
  }
  float credit=0,sway=0,speed=0;
  double phase=0;
- bool particles=true;
+ bool particles=true,economy=false;
+ Bytes defocus;
  unsigned seed=48721;
  float rnd(){seed=1664525u*seed+1013904223u;return (seed>>8)/16777216.f;}
  struct Flake{float x,y,z,a;};
@@ -81,6 +82,20 @@ struct Glazing{
    if(a.b<150||a.b<a.r-10)raw=0;
    veil[i]=zone*sm(.07f,.21f,raw)*std::min(.96f,raw);
   }
+  // A fixed, defocused ridge and campus plate for rain. Reject taps on
+  // mullions and foreground foliage so fog never smears the casement.
+  defocus=window;
+  for(int y=315;y<465;y++)for(int x=0;x<300;x++){
+   int i=y*GW+x;
+   if(!mask[i]||leafEdge[i])continue;
+   C sum{};int count=0;
+   for(int b=-4;b<=4;b+=2)for(int a=-4;a<=4;a+=2){
+    int k=i+b*GW+a;
+    if(x+a<0||!mask[k]||leafEdge[k])continue;
+    sum=sum+read(&window[k*4]);count++;
+   }
+   write(&defocus[4*i],sum*(1.f/count));
+  }
  }
  void draw(Bytes& out,const Sky&s,const meteo::Sample&m,float dt,float t,float wet,float snowDepth,float force,bool open,bool water,int bearing,JunePair& pair,float fade=1,float destinationRain=0){
   residue=water?1-fade:0;
@@ -98,8 +113,11 @@ struct Glazing{
   float snow=sat(m.snow*.45f),storm=sat(m.rain*.18f),thick=sat(m.cloud*1.22f-.21f);
   float drizzle=sm(0,.8f,m.rain);
   float bank=sm(1750,370,m.vis)*(1-storm);
+  float blur=sat(.21f*drizzle+.73f*storm+.54f*fog+.17f*snow);
+  float thunder=sat(m.storm);
+  float billow=sm(.16f,.57f,m.cloud);
   C mist=mix(C{31,43,71},C{192,208,219},s.light)+C{26,23,17}*snow;
-  mist=mist*(1-.38f*storm-.1f*drizzle)+C{37,30,23}*bank;
+  mist=mist*(1-.36f*storm-.10f*drizzle-.23f*thunder)+C{37,30,23}*bank;
   mist=mix(mist,C{36,44,55}*(1-.27f*storm)+C{25,21,15}*bank+C{12,14,16}*snow,s.deep);
   C curtain=mix(C{110,145,219},C{240,243,255},s.light)+C{49,0,-66}*(s.gold*(1-thick))+C{11,6,1}*s.lamp;
   // Gauze receives both transmitted skylight and light reflected from
@@ -122,6 +140,9 @@ struct Glazing{
   for(int i=0;i<=256;i++)hazeTable[i]=1-expf(-thickness*i/256);
   // Landscape, moving high clouds and trees, all clipped at the glazing.
   float advection=fmodf(t*4.26f,1024.f);
+  float high=fmodf(t*1.58f+447,1024.f);
+  const C lining=mix(C{17,20,26},C{49,46,40},s.light)*(1-.62f*storm);
+  const C ink=mix(C{24,29,41},C{45,62,81},s.light);
   pair.pass(GH,[&](int first,int end){
   for(int y=first;y<end;y++){
    const float depthMotion=sm(310,238,y)+.58f*sm(410,483,y);
@@ -169,7 +190,10 @@ struct Glazing{
    };
    C c=sample==x?read(&window[i*4]):mix(tap(ix),tap(ix+1),sat(sample-ix));
    bool campus=x>161&&x<300&&y>396&&y<463&&c.b>c.g-10;
-   float nearLeaf=leafEdge[i]&&!campus?limb:0;
+   // The cream roof and tan sills also satisfy the green-channel test.
+   // Pull the architecture back, retaining individual leaves in front.
+   float facade=box(x,166,303,8)*box(y,397,463,7)*sm(3,26,c.r-c.g);
+   float nearLeaf=leafEdge[i]&&!campus?limb*(1-facade):0;
    float z=sky[i]?1.f:mix(farDepth,.13f,nearLeaf);
    if(sky[i]){
     float cloud=sm(180,244,c.r);
@@ -178,16 +202,29 @@ struct Glazing{
     auto column=clouds.data()+y*1024;
     int pos=x+int(advection);
     float rolling=mix(column[pos&1023],column[(pos+1)&1023],advection-int(advection));
-    float cover=sm(.72f,1.07f,rolling+.78f*m.cloud)*sm(.08f,.45f,m.cloud);
+    // Upper cirrus and lower scud travel at different speeds. Sunward
+    // edges catch sky light, the denser base darkens with precipitation.
+    auto cirrus=clouds.data()+1024*(55+y*2/3);
+    int u=x+int(high);
+    float upper=mix(cirrus[u&1023],cirrus[(u+1)&1023],high-int(high));
+    float mass=.76f*rolling+.24f*upper+.69f*m.cloud;
+    float cover=sm(.72f,1.01f,mass)*billow;
+    float rim=sm(.58f,.80f,mass)*(1-cover)*billow;
+    c=c+lining*(rim*(1-s.deep)*(.56f+.42f*upper));
     C underside=mist*(.43f+.64f*rolling+.29f*sat(y/350.f))+C{20,20,17}*(cloud*.43f*s.light);
+    underside=underside+lining*((upper-.44f)*.74f+sat(y/360.f)*.12f)
+       -ink*((.17f+.30f*thunder)*sm(.44f,.86f,rolling)*(1-.78f*s.deep));
     c=mix(c,underside,std::max(cover,sm(.67f,.96f,m.cloud)));
 
    }else{
+    if(!economy&&blur>0&&!leafEdge[i]&&y>=315&&y<465)
+     c=mix(c,read(&defocus[i*4]),blur*box(y,329,455,10));
     if(leafEdge[i]){
      C winter=c*C{.81f,.68f,.82f}+C{46,25,17};
      C summer=c*C{.68f,.90f,.87f}+C{4,6,22};
      c=mix(winter,summer,s.season)+C{26,22,1}*(4*s.season*(1-s.season));
-     c=c*(1-.18f*wet-.16f*thick);
+     float highlight=sm(137,214,c.g)*sm(40,130,c.g-c.b);
+     c=c*(1-.23f*wet-.16f*thick)+C{20,32,43}*(wet*highlight);
     }
     c=c*s.hemi+C{39,13,2}*(s.gold*(1-thick));
     // Individual recessed windows in the distant building, not square
@@ -208,13 +245,16 @@ struct Glazing{
    c=mix(c,mist,haze);
    if(y>380&&wet>0)c=c+C{9,16,20}*(wet*hash(x/7,y/2));
    if(!sky[i]&&!nearLeaf&&y>320)c=mix(c,mist,grey);
-   if(y>320&&y<465)c=mix(c,mist,bank*(1-nearLeaf)*.84f);
+   if(bank>0)c=mix(c,mist,bank*(1-nearLeaf)*.84f*box(y,318,461,14));
    // Shallow Fresnel wash and a slanting reflection of the upper reveal.
    if(!open||x<273||y<237){
     float glint=reflection[i];
     if(s.deep>0){
      float edge=sm(253,299,x)+sm(489,538,y);
-     c=c+C{15,10,5}*((.29f+edge*.58f)*s.deep*s.lamp);
+     float lightbar=box(x,31,221,14)*box(y-.29f*x,150,155,6)
+                  +.45f*box(x,146,282,12)*box(y-.29f*x,185,189,5);
+     c=c+C{15,10,5}*((.29f+edge*.58f)*s.deep*s.lamp)
+        +C{39,26,12}*(lightbar*s.deep*s.lamp);
     }
     c=mix(c,paneTint,.018f+.024f*wet+glint*(.035f+.055f*s.lamp));
    }
@@ -229,7 +269,7 @@ struct Glazing{
    }
   };
   float lean=cross*std::min(.95f,m.wind*.078f),density=sat(sqrtf(m.rain/20.f));
-  for(size_t i=0;particles&&i<fall.size();++i){
+  for(size_t i=0;particles&&i<fall.size();i+=economy?2:1){
    auto &q=fall[i];bool ice=i>=1500;
    float f=ice?snow*600-(i-1500):density*1500-i;
    if(f<=0)continue;
@@ -237,21 +277,34 @@ struct Glazing{
    q.y=fmodf(q.y+dt*vy,570.f);q.x=fmodf(310+q.x+dt*(lean*vy+(ice?18*sinf(t*1.7f+q.a):0)),310.f);
    float opacity=sat(f)*(.15f+.49f*q.z+.13f*storm)*(.48f+.52f*s.light);
    if(ice){
-    int r=int(2.5f*q.z);
-    for(int a=-r;a<=r;a++)for(int b=-r;b<=r;b++)if(a*a+b*b<=r*r+1)put(q.x+a,q.y+b,{245,251,255},opacity);
+    float radius=.55f+2.52f*q.z*q.z;
+    int r=int(radius+.5f);
+    for(int a=-r;a<=r;a++)for(int b=-r;b<=r;b++){
+     float edge=sat(radius+.5f-sqrtf(a*a+b*b));
+     if(edge>0)put(q.x+a,q.y+b,{245,251,255},opacity*edge);
+    }
    }else{
     int len=2+int(10*q.z+5*storm);
-    for(int d=0;d<len;d++)put(q.x-d*lean,q.y-d,{207,233,255},opacity*(1-d/float(len)));
+    for(int d=0;d<len;d++){
+     float px=q.x-d*lean;
+     if(px<0)continue;
+     int x=int(px);float k=opacity*(1-d/float(len)),a=px-x;
+     if(economy)put(x,q.y-d,{207,233,255},k);
+     else{
+      put(x,q.y-d,{207,233,255},k*(1-a));
+      put(x+1,q.y-d,{207,233,255},k*a);
+     }
+    }
    }
   }
   if(!water){drops.clear();credit=0;}
   if(open)for(int y=237;y<GH;y++)for(int x=273;x<300;x++)dew[y*GW+x]=0;
   // A retiring storm may still be visible, but it cannot deposit water
   // into the new channel. The old film is sampled read-only until fade=1.
-  if(water&&(fade==1||destinationRain>0))credit+=dt*fade*(10*density+47*std::min(1.f,m.rain/13));
+  if(water&&(fade==1||destinationRain>0))credit+=dt*fade*(economy?.64f:1.f)*(16*density+61*std::min(1.f,m.rain/13));
   while(credit>=1){
    credit--;int x=22+int(273*rnd()),y=36+int(491*rnd());
-   if(drops.size()<265&&paneWet(x,y,open))drops.push_back({float(x),float(y),.74f+(1.48f+1.11f*storm)*rnd()});
+   if(drops.size()<300&&paneWet(x,y,open))drops.push_back({float(x),float(y),.74f+(1.48f+1.11f*storm)*rnd()});
   }
   for(size_t i=0;i<drops.size();++i){
    auto& a=drops[i];

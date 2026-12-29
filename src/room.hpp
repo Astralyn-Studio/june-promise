@@ -107,7 +107,11 @@ struct RoomModel{
    float tooth=noise(.27f*x,.27f*y)-.5f;
    float grain=5*tooth+3*(noise(.031f*x,.2f*y)-.5f);
    C white{1,1,1};
-   bool isdesk=y>565&&((r-b>20&&g>109&&r>166)||(g>198&&r>213&&b>170));
+   // Registered bounds in the new still life. The lifted page and muted
+   // cloth cover would otherwise be classified as bare wood or steel.
+   bool journal=y>=822&&y<=905&&x>=1349+.99f*(y-833)&&x<=1468+1.64f*(y-822)&&x<=1564;
+   bool lifted=x>=314&&x<=418&&y>=782+(418-x)*.43f&&y<832;
+   bool isdesk=journal||lifted||(y>565&&((r-b>20&&g>109&&r>166)||(g>198&&r>213&&b>170)));
    float z=0,X=(x-302)/155.f,h=(695-y)/165.f,k=0;
    float left=expf(-.0018f*x);
    float center=bell((x-839)/590.f,(y-421)/380.f);
@@ -158,7 +162,7 @@ struct RoomModel{
     float m=sm(-66,-38,g-b)*sm(100,146,r);
     c=mix(c,C{145,148,194}+white*(grain+4*sin(x*.034f)-18*bell((x-831)/1.6f,0)),m);
    }else if(isdesk&&!(x>703&&x<=933&&y<711)&&!(x>1519&&y<622)){
-    bool book=(y>=818&&y<=906&&x>=226-1.22f*(y-830)&&x<=491-.53f*(y-822)&&y>=825)
+    bool book=journal||lifted||(y>=818&&y<=906&&x>=226-1.22f*(y-830)&&x<=491-.53f*(y-822)&&y>=825)
      ||(y>=820&&y<=898&&x>=1346+1.15f*(y-827)&&x<=1466+1.40f*(y-824)&&y>=824)
      ||(y>=632&&y<=657&&x>=1088+1.21f*(y-636)&&x<1154+1.62f*(y-632))
      ||(y>=633&&y<=659&&x>1276&&x<1415)

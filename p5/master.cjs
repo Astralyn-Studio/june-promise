@@ -122,19 +122,17 @@ module.exports=async function master(write) {
     const a=touch[4*i+3]/255
     if(a)for(let c=0;c<3;c++)plate[i*3+c]=Math.round(plate[i*3+c]*(1-a)+touch[i*4+c]*a)
   }
+  await require('../p54/paint.cjs')(plate)
   const image=sharp(plate,{raw})
+  const base={width:1672,height:941,channels:3}
+  const painted=await image.clone().resize(base.width,base.height,{fit:'fill'}).raw().toBuffer()
   await image.clone().png().toFile(folder+'/classroom.png')
-  const cloth=await sharp('p52/veil.svg').ensureAlpha().extractChannel(3).raw().toBuffer()
+  const cloth=await sharp('p54/veil.svg').ensureAlpha().extractChannel(3).raw().toBuffer()
   write(require('node:zlib').zstdCompressSync(cloth))
   for(const w of [1920,2560,3840]){
     const h=w*9/16
     const art=await image.clone().resize(w,h).raw().toBuffer()
-    const under=await sharp(source).resize(w,h,{fit:'fill',kernel:'linear'}).removeAlpha().raw().toBuffer()
-    const cleanUnder=await sharp('pudong/window.png').resize(w,h,{fit:'fill',kernel:'linear'}).removeAlpha().raw().toBuffer()
-    for(let j=0;j<Math.round(h*1322/height);j++){
-      const begin=j*w*3
-      cleanUnder.copy(under,begin,begin,begin+Math.round(w*882/width)*3)
-    }
+    const under=await sharp(painted,{raw:base}).resize(w,h,{fit:'fill',kernel:'linear'}).raw().toBuffer()
     const relief=Buffer.alloc(w*h)
     for(let i=0;i<relief.length;i++){
       const j=i*3
@@ -144,4 +142,5 @@ module.exports=async function master(write) {
     write(require('node:zlib').zstdCompressSync(relief))
     if(w===3840)await sharp(relief,{raw:{width,height,channels:1}}).png().toFile(folder+'/detail.png')
   }
+  return painted
 }

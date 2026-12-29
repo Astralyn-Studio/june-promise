@@ -78,8 +78,9 @@ struct Atmosphere:Stage{
   Sky s(utc,bearing,lamps,horizon);
   float snow=sat(w.snow*.45f),rain=sat(w.rain*.25f);
   float haze=sat(1-w.vis/5100);
-  float cloudWave=.7f*sinf(elapsed*.27f)+.3f*sinf(elapsed*.139f+.35f);
-  float density=sat(w.cloud+cloudWave*.84f*w.cloud*(1-w.cloud));
+  float cloudWave=.49f*sinf(elapsed*.22f)+.34f*sinf(elapsed*.139f+.35f)
+                  +.33f*(2*noise(3+elapsed*.11f,9)-1);
+  float density=sat(w.cloud+cloudWave*1.35f*w.cloud*(1-w.cloud));
   float cut=std::max({sm(.08,.94,density),rain,snow,haze});
   float beam=(1-cut)*(1-sm(.80f,.98f,w.cloud))*(1-sm(.1f,1.4f,w.rain));
   float damp=sm(.02f,.87f,w.rain);
@@ -107,7 +108,10 @@ struct Atmosphere:Stage{
   float bank=sm(2300,440,w.vis)*(1-rain);
   s.room=s.room*C{1.f,.985f,.955f}+C{.105,.064,.021}*(bank*s.light);
   s.room=s.room*C{1-.10f*damp,1-.035f*damp,1-.005f*damp};
-  s.room=s.room+C{.07,.078,.075}*(snow*s.light);
+  // Snow is a cool secondary emitter. Storms extinguish more daylight
+  // than showers, but a lit room retains warm local pools around the lamps.
+  s.room=s.room*(1-.185f*w.storm*s.light)+C{.073,.107,.132}*(snow*s.light);
+  s.hemi=s.hemi*(1-.18f*w.storm*s.light);
   // Blue dawn, amber evening. Indirect sky light arrives even behind the normal.
   s.room=s.room+C{.092f,.016f,-.078f}*(s.gold*(.29f+.71f*s.dusk))
                 +C{.12f,.031f,.007f}*(s.rose*s.dusk);
@@ -143,6 +147,8 @@ struct Atmosphere:Stage{
    C windowFill=mix(C{27,31,37},C{31,37,39},pendingCloud)*skyFill
                  +C{39,14,1}*key.gold+C{16,7,19}*key.rose;
    float bulbs=key.lamp;
+   const C reflected=mix(C{18,18,13},C{10,16,23},pendingCloud)*skyFill+C{16,10,4}*bulbs;
+   const C warm=C{13,7,2}*(key.light*(1-.6f*pendingCloud)+.51f*bulbs);
    const C ambient=key.room*C{.93f,.946f,.942f};
    const C duskFill=C{7,10,15}*(1-key.light);
    pair.pass(hi-lo,[&](int a,int b){
@@ -155,9 +161,13 @@ struct Atmosphere:Stage{
      // Window spill and warm return from wood. The chalk panel stays matte.
      C bounce=windowFill*m.rim;
      if(m.mat==Board)c=c+bounce*.39f;
-     else if(m.mat==Floor)c=c+bounce*.77f+C{8,5,3}*(key.light*m.fill);
-     else if(m.mat==Table||m.mat==Wood)c=c+bounce*.53f+C{9,5,2}*(m.fill*key.light);
-     else if(m.mat==Steel)c=c+bounce*(.12f+.59f*sm(81,160,v.g));
+     else if(m.mat==Floor)c=c+bounce*.69f+warm*m.fill+reflected*(m.glow*4.2f);
+     else if(m.mat==Table||m.mat==Wood){
+      float glaze=sm(108,196,v.g)*sm(243,179,v.b);
+      c=c+bounce*.45f+warm*m.fill+reflected*(glaze*m.rim*.65f);
+     }
+     else if(m.mat==Steel)c=c+bounce*(.10f+.44f*sm(81,160,v.g))+reflected*sm(98,152,v.g);
+     else if(m.mat==Wall||m.mat==Room)c=c+bounce*(.17f+v.g*.0025f)+warm*(m.fill*.38f);
      else c=c+bounce*(.17f+v.g*.0025f);
      if(m.mat==Table||m.mat==Floor||m.mat==Wall||m.mat==Room)
       c=mix(c,C{151,162,169},soften*(.49f+.55f*m.rim));
@@ -193,16 +203,16 @@ struct Atmosphere:Stage{
   // Reuse the slow canopy pass while glazing and the clock keep animating.
   // Never reuse a sunlit frame across a visibility boundary or a time jump.
   bool visible=shadow>0&&!rays.empty();
-  if(visible&&(projectionDirty||elapsed-projectedAt>=.095f||fabsf(shadow-projectedStrength)>.025f)){
+  if(visible&&(projectionDirty||elapsed-projectedAt>=(pane.economy?.16f:.095f)||fabsf(shadow-projectedStrength)>.025f)){
    if(!gpu&&projectionDirty)projected=still;
    changed=true;
    projectedAt=elapsed;projectedStrength=shadow;projectionDirty=false;
    float slide[512],lift[512],veil[512],wave[512];
    for(int i=0;i<512;i++){
-    slide[i]=4*sinf(air+i*.024f);
+    slide[i]=3.6f*sinf(air+i*.024f)+1.35f*sinf(air*.38f+i*.052f);
     lift[i]=2*cosf(air*.74f+i*.045f);
     veil[i]=1-sm(290,427,i+pane.sway*8)*(.30f+.05f*pane.sway+.09f*sinf(i*.19f+pane.sway));
-    wave[i]=1-w.cloud*(.38f+.34f*sinf(i*.024f+elapsed*.22f));
+    wave[i]=1-w.cloud*(.31f+.28f*sinf(i*.024f+elapsed*.22f)+.34f*noise(i*.009f+elapsed*.16f,4));
    }
    if(gpu){
     sunRGB=s.beam*shadow;foliage=.42f+.44f*s.season;

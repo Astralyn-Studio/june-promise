@@ -122,7 +122,7 @@ struct Finish {
   float scale=width/float(W);
   const auto& weather=stage.field.v;
   float wind=std::min(3.5f,weather.wind*.52f)*stage.force;
-  for(int i=0;i<380;i++){
+  for(int i=0;i<380;i+=stage.pane.economy?2:1){
    float x=25+270*hash(i,48);
    float y=i<235?249-.33f*x+16*sinf(x*.06f)+32*(hash(i,47)-.5f):472+22*sinf(x*.043f)+45*(hash(i,49)-.5f);
    if(!glassAt(int(x),int(y))||!stage.pane.leafEdge[int(y)*GW+int(x)])continue;
@@ -132,7 +132,8 @@ struct Finish {
    float motion=sinf(stage.air*(.72f+.45f*hash(i,77))+x*.037f+y*.054f);
    float angle=hash(i,37)*3.14f+wind*motion*.12f;
    float dx=cosf(angle),dy=sinf(angle);
-   float cx=(x+motion*wind)*scale,cy=(y+motion*.58f*wind)*scale;
+   float branch=sinf(stage.air*.56f+int(x/65)*.82f);
+   float cx=(x+(motion+.83f*branch)*wind)*scale,cy=(y+(motion*.58f+.46f*branch)*wind)*scale;
    C green=mix(C{82,112,67},C{208,226,91},hash(i,99))*s.hemi;
    green=green*(1-.34f*stage.field.wet-.19f*weather.cloud)+C{14,3,3}*(1-s.season);
    // Bound a rotated lanceolate leaf by its support along both axes.
@@ -146,6 +147,26 @@ struct Finish {
     float shade=.76f+.27f*sm(0,1,d)+.12f*sm(-.04f,.04f,across);
     C col=green*shade+C{21,24,14}*(sm(.065f,0,fabsf(across))*s.light);
     write(p,mix(read(p),col,sat(d)*(.75f-.25f*weather.cloud)));
+   }
+  }
+ }
+ // Dust in the near reveal only, inside the always-restored pane patch.
+ // Daylight and the sun's visibility both gate the glints.
+ void motes(const Atmosphere& stage,const Sky& s){
+  if(stage.pane.economy||!stage.pane.particles||s.direct<=0||stage.rays.empty())return;
+  const float t=float(fmod(stage.elapsed,3600.)),scale=width/float(W);
+  for(int i=0;i<30;++i){
+   float p=fmodf(hash(i,34)+t*(.023f+.018f*hash(i,8)),1.f);
+   float x=237+113*hash(i,25)+14*sinf(i+t*.32f);
+   float y=217+226*hash(i,77)+69*p+6*cosf(i+t*.49f);
+   float alpha=s.direct*sm(0,.23f,p)*sm(1,.72f,p);
+   float radius=scale*(.35f+.62f*hash(i,57));
+   int cx=int(x*scale),cy=int(y*scale);
+   for(int b=-3;b<=3;b++)for(int a=-3;a<=3;a++){
+    float k=sat(radius+.4f-sqrtf(a*a+b*b));
+    if(k<=0)continue;
+    auto dst=&canvas[((cy+b)*width+cx+a)*4];
+    write(dst,mix(read(dst),C{255,244,198},.61f*k*alpha));
    }
   }
  }
@@ -237,6 +258,7 @@ struct Finish {
   canopy(stage,sky);
   meter::mark(8);
   beads(stage,sky,light,canvas,width,height);
+  motes(stage,sky);
   meter::mark(9);
   if(shader)return;
   cloth(film,stage.pane,canvas,width,height,stage.pair);
