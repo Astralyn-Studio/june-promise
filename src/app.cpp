@@ -29,6 +29,7 @@ double cpu(){
 }
 #include "glass.hpp"
 #include "desktop.hpp"
+#include "performance.hpp"
 void desktopMenu();
 void updateDesktop(double);
 bool overlay(double t,double utc);
@@ -86,7 +87,7 @@ struct Stats{
  }
 };
 struct App{
- Desktop desk;
+ Desktop desk;Performance perf;
  HINSTANCE inst{}; HWND win{}; Presenter display;
  std::unique_ptr<Film> film;
  light::Finish finish;int revision=0;
@@ -254,7 +255,7 @@ struct App{
   scene->force=(desk.quiet?.002f:.01f)*weather.power;scene->open=weather.open;scene->flash=weather.flash&&desk.effects&&!desk.quiet;
   scene->water=weather.drops&&desk.effects;
   scene->pane.particles=desk.effects;
-  scene->pane.economy=compatibility||desk.quiet||desk.onBattery||desk.quality==4;
+
   float dt=paused?0.f:float(std::clamp(t-lastDraw,0.,.10));
   scene->horizon=horizon;
   auto& target=desk.child?desk.canvas:display;
@@ -264,13 +265,29 @@ struct App{
    dirty=true;
   }
   bool desktopFrame=desk.child!=nullptr;
-  target.select(desktopFrame?desk.backendForSurface():desk.backend);
+  int backend=desktopFrame?desk.backendForSurface():desk.backend;
+  if(target.preference!=backend){perf.nextCheck=0;perf.glLost=false;}
+  target.select(backend);
   if(desktopFrame&&!target.dc){
    desk.log("dc-lost",40);desk.detach();desk.forceGdi=true;desk.next=0;return;
   }
   bool hadGL=desktopFrame&&target.rc;
   bool panel=panelActive()&&!desk.child;
-  scene->backend(target.current()&&!panel);
+  bool testing=autoTest||snapshot||switchCount;
+  int dw=w,dh=h;
+  if(desktopFrame){
+   RECT client{};
+   if(GetClientRect(desk.child,&client)&&client.right>0&&client.bottom>0){
+    dw=client.right;dh=client.bottom;
+   }else{dw=desk.area.right-desk.area.left;dh=desk.area.bottom-desk.area.top;}
+  }
+  target.current();
+  bool eco=desk.quiet||desk.onBattery;
+  int oldLevel=perf.actual;
+  perf.detect(target.window,target,dw,dh,desk.cap*100+pref.rate,desktopFrame,t,directory,testing);
+  perf.choose(target,desk.quality,compatibility,eco,testing,desk.cap!=0);
+  scene->pane.economy=perf.light;
+  scene->backend(target.rc&&!panel);
   const auto weatherFrame=current();
   if(snapshot){
    FILE* raw=_wfopen(L"snapshot.bgra",L"wb");
@@ -281,6 +298,9 @@ struct App{
   }
   auto sky=scene->frame(*film,picture,utc,bearing,lamps,weatherFrame.sample,dt,22,
                         weatherFrame.channel,paused?4.f:float(std::max(0.,t-lastDraw)));
+  auto& weatherNow=weatherFrame.sample;
+  perf.night=perf.active&&!desk.cap&&desktopFrame&&sky.deep>.85f&&weatherNow.rain<=0&&weatherNow.snow<=0&&weatherNow.wind<3&&weatherNow.storm<=0;
+  perf.goal=perf.rate(desk.cap,pref.rate,eco);
   float opacity=std::min(1.f,.79f+.21f*sky.light+.11f*sky.lamp);
   float a=std::clamp(float((t-transition)/.8),0.f,1.f);
   a=a*a*(3-2*a);
@@ -293,17 +313,13 @@ struct App{
    if(!overlay(t,utc))display.present(picture,w,h,true);
    finish.refresh=true;
   }else{
-   auto rect=desk.area;
-   int dw=desk.child?rect.right-rect.left:w,dh=desk.child?rect.bottom-rect.top:h;
-   if(desk.child){
-    RECT client{};
-    if(GetClientRect(desk.child,&client)&&client.right>0&&client.bottom>0){
-     dw=client.right;dh=client.bottom;
-    }
-   }
-   int quality=scene->pane.economy?4:desk.quality;
    double configStart=now();
-   finish.configure(*film,light::Finish::level(dw,dh,quality));
+   try{finish.configure(*film,perf.actual);}
+   catch(const std::bad_alloc&){
+    if(!perf.actual)throw;
+    perf.low=true;perf.actual=0;desk.log("memory",42);
+    finish.configure(*film,0);
+   }
    double configTime=now()-configStart;
    bool redraw=dirty||desk.dirty||finish.refresh;
    auto options=boardOptions();if(testInk)options.visible=1;
@@ -325,7 +341,7 @@ struct App{
      ok=glGetError()==GL_NO_ERROR;
     }
     if(!ok||!SwapBuffers(target.dc)){
-     target.dropGL();scene->backend(false);
+     perf.glLost=true;target.dropGL();scene->backend(false);
      sky=scene->frame(*film,picture,utc,bearing,lamps,weatherFrame.sample,0,22,weatherFrame.channel);
      finish.refresh=true;redraw=true;compose(false);
     }
@@ -356,7 +372,10 @@ struct App{
    desk.dirty=false;
   }
   meter::mark(11);dirty=false;lastDraw=t;
-  double end=now();stats.frame(end,end-begin,skipped);
+  double end=now();
+  perf.sample(end,end-begin,!paused&&!panel&&oldLevel==perf.actual&&!switchCount,
+              perf.goal,!desk.cap&&pref.rate==30,meter::enabled&&autoTest);
+  stats.frame(end,end-begin,skipped);
   if(stats.ready()){
    wstring report=autoTest?L"metrics.csv":directory+L"\\metrics.csv";
    bool ok=stats.write(report,display,w,h,dpi(),full,finish.width);
@@ -388,8 +407,12 @@ struct App{
     dirty=true;lastDraw=t;scene->last=-1e14;scene->invalidate();finish.refresh=true;
     if(!paused){epoch=t;tick=-1;}
    }
+   if(visible==hidden){
+    perf.interrupt();
+    desk.log(visible?"resume":desk.screenOff?"display-off":desk.locked?"locked":desk.sleeping?"sleep":desk.covered?"covered":"hidden");
+   }
    hidden=!visible;
-   int rate=desk.cap==1?30:desk.cap==2?20:desk.cap==3?15:pref.rate;
+   int rate=perf.rate(desk.cap,pref.rate,desk.quiet||desk.onBattery);
    double next=rate==30&&!paused?epoch+double(tick+1)/film->hz:lastDraw+1./rate;
    bool motion=panelActive();
    if(motion&&paused)next=lastDraw+1./pref.rate;
@@ -433,6 +456,7 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM a,LPARAM b){
   if(a==WTS_CONSOLE_CONNECT||a==WTS_REMOTE_CONNECT)d.disconnected=false;
   if(!d.suspended()){app.synchronize(true);app.lastCalendar=-2;}
   d.next=0;app.dirty=true;return 0;
+ case WM_MOVE:app.perf.nextCheck=0;break;
  case WM_SIZE:app.display.rebind=true;app.w=LOWORD(b);app.h=HIWORD(b);app.dirty=true;return 0;
  case WM_DPICHANGED:{
   if(d.wanted){d.detach();d.restart();}
@@ -440,7 +464,7 @@ static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM a,LPARAM b){
   if(app.full)app.bounds();else SetWindowPos(h,nullptr,r->left,r->top,r->right-r->left,r->bottom-r->top,SWP_NOZORDER|SWP_NOACTIVATE);
   app.dirty=true;return 0;}
  case WM_SETTINGCHANGE:if(a!=SPI_SETWORKAREA)break;[[fallthrough]];
- case WM_DISPLAYCHANGE:d.detach();d.restart();if(app.full)app.bounds();app.dirty=true;return 0;
+ case WM_DISPLAYCHANGE:app.perf.key=0;d.detach();d.restart();if(app.full)app.bounds();app.dirty=true;return 0;
  case WM_POWERBROADCAST:
   if(a==PBT_POWERSETTINGCHANGE&&b){
    auto p=reinterpret_cast<POWERBROADCAST_SETTING*>(b);
@@ -484,6 +508,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
   if(s==L"--wallpaper")asWallpaper=true;
   if(s==L"--offline")app.offline=true;
   if(s.rfind(L"--weather=",0)==0)app.trial=std::clamp(_wtoi(s.c_str()+10),0,9);
+  if(s==L"--test-low-memory")app.perf.simulateLow=true;
   if(s==L"--trace")meter::enabled=true;
   if(s==L"--uncapped")uncapped=true;
   if(s==L"--gdi")backend=2;
@@ -538,6 +563,9 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
    ShowWindow(app.win,SW_SHOW);app.fullscreen();
   }
   app.display.setup(app.win,app.film->width,app.film->height,app.desk.backend);
+  if(seconds&&meter::enabled)if(auto f=fopen("resource-trend.csv","w")){
+   fputs("elapsed,fps,interval_ms,work_ms,cpu_one_core,rss_MiB,handles,level,target\n",f);fclose(f);
+  }
   if(seconds){app.autoTest=true;app.stats.begin(seconds);if(meter::enabled)app.stats.warm=1.5;}
   app.scene=std::make_unique<light::Atmosphere>(*app.film);app.previewStart=now();
   app.calendar();

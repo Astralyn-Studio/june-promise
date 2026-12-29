@@ -5,7 +5,7 @@
 #include "gpu.hpp"
 struct Presenter {
  LayerGL layers;
- int preference=-1;
+ int preference=-1,maxTexture=0;
  std::string adapter;
  bool softwareGL=false,simulateInitFailure=false;
  Scaler scale;
@@ -13,7 +13,7 @@ struct Presenter {
  BITMAPINFO bitmap{}; int width=0,height=0;
  std::string driver="GDI";
  void setup(HWND hwnd,int w,int h,int backend){
-  preference=backend;adapter.clear();softwareGL=false;
+  maxTexture=0;preference=backend;adapter.clear();softwareGL=false;
   width=w;height=h;window=hwnd;dc=GetDC(hwnd);
   auto& bi=bitmap.bmiHeader;
   bi.biSize=sizeof(bi);bi.biWidth=w;bi.biHeight=-h;
@@ -28,7 +28,7 @@ struct Presenter {
   }
   rc=wglCreateContext(dc);
   if(!rc||!wglMakeCurrent(dc,rc)){dropGL();return;}
-  GLint maxSize=0;glGetIntegerv(GL_MAX_TEXTURE_SIZE,&maxSize);
+  GLint maxSize=0;glGetIntegerv(GL_MAX_TEXTURE_SIZE,&maxSize);maxTexture=maxSize;
   if(maxSize<std::max(w,h)){dropGL();return;}
   glGenTextures(1,&tex);glBindTexture(GL_TEXTURE_2D,tex);
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
@@ -44,7 +44,7 @@ struct Presenter {
   adapter=std::string((const char*)name)+" / "+(const char*)version;
   for(auto key:{"llvmpipe","softpipe","GDI Generic","Software Rasterizer","Microsoft Basic","SwiftShader"})
    if(adapter.find(key)!=std::string::npos)softwareGL=true;
-  if((!backend&&softwareGL)||maxSize<3840||simulateInitFailure||!layers.init()){dropGL();return;}
+  if((!backend&&softwareGL)||maxSize<1920||simulateInitFailure||!layers.init()){dropGL();return;}
   driver="GL layers "+adapter;
  }
  void dropGL(){
